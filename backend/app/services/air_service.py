@@ -57,7 +57,9 @@ def _parse_geocode_item(item: dict[str, object], fallback_name: str) -> Location
 def _extract_aq_index(data: dict[str, object]) -> tuple[int, str, str]:
     """Extract (aqi, index_code, dominant_pollutant) preferring India NAQI when available."""
     raw_indexes = data.get("indexes")
-    indexes = [i for i in raw_indexes if isinstance(i, dict)] if isinstance(raw_indexes, list) else []
+    indexes = (
+        [i for i in raw_indexes if isinstance(i, dict)] if isinstance(raw_indexes, list) else []
+    )
     chosen = indexes[0] if indexes else {}
     for idx in indexes:
         code_low = str(idx.get("code", "")).lower()
@@ -171,7 +173,9 @@ class AirQualityService:
                 params={"address": cleaned, "region": "in", "key": self._maps_key},
             )
             raw_items = payload.get("results")
-            items = [i for i in raw_items if isinstance(i, dict)] if isinstance(raw_items, list) else []
+            items = (
+                [i for i in raw_items if isinstance(i, dict)] if isinstance(raw_items, list) else []
+            )
             suggestions = [_parse_geocode_item(item, cleaned) for item in items[:5]]
             if suggestions:
                 return LocationSearchResponse(results=suggestions, demo_mode=False)

@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Protocol, cast
 
 from backend.app.config import Settings
 from backend.app.errors import AuthenticationError
@@ -101,10 +101,10 @@ class ProfileRepository:
             try:
                 from google.cloud import firestore
 
-                client: _FirestoreClientProto = firestore.Client(
-                    project=self._settings.gcp_project_id
+                self._firestore_client = cast(
+                    _FirestoreClientProto,
+                    firestore.Client(project=self._settings.gcp_project_id),
                 )
-                self._firestore_client = client
             except Exception as exc:
                 logger.warning(
                     "Firestore client init failed (%s); using in-memory store", type(exc).__name__

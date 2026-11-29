@@ -65,10 +65,7 @@ def test_prompt_injection_and_medical_dosage_refusal(client: TestClient) -> None
         )
         assert resp.status_code == 200
         body = resp.text
-        assert (
-            "questions about air quality (AQI)" in body
-            or "cannot prescribe medications" in body
-        )
+        assert "questions about air quality (AQI)" in body or "cannot prescribe medications" in body
 
 
 def test_payload_size_limit_413(client: TestClient) -> None:

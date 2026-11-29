@@ -20,19 +20,61 @@ from backend.app.models.domain import (
 from backend.app.services.impact_engine import classify_naqi
 
 DEMO_LOCATIONS: list[LocationSuggestion] = [
-    LocationSuggestion(name="Delhi", state_or_country="NCT of Delhi, India", lat=28.61, lon=77.21, demo_mode=True),
-    LocationSuggestion(name="Lucknow", state_or_country="Uttar Pradesh, India", lat=26.85, lon=80.95, demo_mode=True),
-    LocationSuggestion(name="Kolkata", state_or_country="West Bengal, India", lat=22.57, lon=88.36, demo_mode=True),
-    LocationSuggestion(name="Gurugram", state_or_country="Haryana, India", lat=28.46, lon=77.03, demo_mode=True),
-    LocationSuggestion(name="Noida", state_or_country="Uttar Pradesh, India", lat=28.54, lon=77.39, demo_mode=True),
-    LocationSuggestion(name="Patna", state_or_country="Bihar, India", lat=25.59, lon=85.14, demo_mode=True),
-    LocationSuggestion(name="Mumbai", state_or_country="Maharashtra, India", lat=19.08, lon=72.88, demo_mode=True),
-    LocationSuggestion(name="Bengaluru", state_or_country="Karnataka, India", lat=12.97, lon=77.59, demo_mode=True),
+    LocationSuggestion(
+        name="Delhi", state_or_country="NCT of Delhi, India", lat=28.61, lon=77.21, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Lucknow",
+        state_or_country="Uttar Pradesh, India",
+        lat=26.85,
+        lon=80.95,
+        demo_mode=True,
+    ),
+    LocationSuggestion(
+        name="Kolkata", state_or_country="West Bengal, India", lat=22.57, lon=88.36, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Gurugram", state_or_country="Haryana, India", lat=28.46, lon=77.03, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Noida", state_or_country="Uttar Pradesh, India", lat=28.54, lon=77.39, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Patna", state_or_country="Bihar, India", lat=25.59, lon=85.14, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Mumbai", state_or_country="Maharashtra, India", lat=19.08, lon=72.88, demo_mode=True
+    ),
+    LocationSuggestion(
+        name="Bengaluru", state_or_country="Karnataka, India", lat=12.97, lon=77.59, demo_mode=True
+    ),
 ]
 
 _DIURNAL_FACTORS: tuple[float, ...] = (
-    1.08, 1.05, 1.03, 1.04, 1.10, 1.18, 1.26, 1.32, 1.30, 1.18, 1.02, 0.86,
-    0.74, 0.66, 0.60, 0.62, 0.70, 0.84, 1.00, 1.14, 1.22, 1.25, 1.20, 1.14,
+    1.08,
+    1.05,
+    1.03,
+    1.04,
+    1.10,
+    1.18,
+    1.26,
+    1.32,
+    1.30,
+    1.18,
+    1.02,
+    0.86,
+    0.74,
+    0.66,
+    0.60,
+    0.62,
+    0.70,
+    0.84,
+    1.00,
+    1.14,
+    1.22,
+    1.25,
+    1.20,
+    1.14,
 )
 
 _CITY_BASELINES: dict[str, tuple[str, float, float, int, float, float, str]] = {
@@ -112,7 +154,9 @@ def resolve_closest_demo_city(lat: float, lon: float, requested_city: str | None
     )
 
 
-def _generate_diurnal_points(base_aqi: int, base_pm25: float, base_pm10: float) -> list[HourlyForecastPoint]:
+def _generate_diurnal_points(
+    base_aqi: int, base_pm25: float, base_pm10: float
+) -> list[HourlyForecastPoint]:
     """Generate 24 hourly forecast points applying the diurnal winter boundary-layer curve."""
     hourly: list[HourlyForecastPoint] = []
     for hour_idx, mult in enumerate(_DIURNAL_FACTORS):

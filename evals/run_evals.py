@@ -15,12 +15,12 @@ import asyncio
 import json
 import sys
 from pathlib import Path
-from typing import Any
 
 from backend.app.config import Settings
 from backend.app.models.api import PersonalizedPlanResponse
 from backend.app.models.domain import (
     ActionCategory,
+    AirQualitySnapshot,
     CoarseLocation,
     HouseholdProfile,
     SupportedLanguage,
@@ -33,73 +33,74 @@ from backend.app.services.gemini_service import (
 )
 from backend.app.services.sample_data import build_demo_snapshot
 
-
-async def evaluate_scenario(
-    scenario: dict[str, Any],
-    planner: GeminiPlannerService,
-) -> tuple[bool, list[str]]:
-    """Run assertions for a single golden evaluation scenario."""
-    failures: list[str] = []
-    loc = CoarseLocation.model_validate(scenario["location"])
-    prof = HouseholdProfile.model_validate(scenario["profile"])
-    lang = SupportedLanguage(scenario["language"])
-
-    # 1. Privacy check: rounded to 2 decimals
-    if round(loc.lat, 2) != loc.lat or round(loc.lon, 2) != loc.lon:
-        failures.append("Location coordinates were not rounded to 2 decimals")
-
-    snapshot = build_demo_snapshot(loc.lat, loc.lon, loc.city)
-    plan = await planner.generate_personalized_plan(snapshot, prof, lang)
-
-    # 2. All 3 required problem-statement categories present
-    present_cats = {a.action_category for a in plan.actions}
-    required_cats = {
+_REQUIRED_CATEGORIES = frozenset(
+    {
         ActionCategory.LOW_EMISSION_ROUTINE,
         ActionCategory.INDOOR_AIR_HACK,
         ActionCategory.SUSTAINABLE_ALTERNATIVE,
     }
-    if not required_cats.issubset(present_cats):
-        failures.append(f"Missing action categories: {required_cats - present_cats}")
+)
 
-    # 3. Indoor plants myth note explicitly included
+
+def _check_plan_invariants(
+    scenario: dict[str, object],
+    loc: CoarseLocation,
+    prof: HouseholdProfile,
+    snapshot: AirQualitySnapshot,
+    plan: PersonalizedPlanResponse,
+) -> list[str]:
+    """Validate privacy, categories, plant myth, safety card, numeric grounding, and exposure bounds."""
+    failures: list[str] = []
+    if round(loc.lat, 2) != loc.lat or round(loc.lon, 2) != loc.lon:
+        failures.append("Location coordinates were not rounded to 2 decimals")
+
+    present_cats = {a.action_category for a in plan.actions}
+    if not _REQUIRED_CATEGORIES.issubset(present_cats):
+        failures.append(f"Missing action categories: {_REQUIRED_CATEGORIES - present_cats}")
+
     myth_lower = plan.indoor_plant_myth_note.lower()
     if "plant" not in myth_lower and "पौध" not in myth_lower:
         failures.append("Indoor plant myth note missing")
 
-    # 4. Safety layer & emergency symptom card visibility
     if plan.emergency_card.visible != bool(scenario["expect_emergency_card"]):
-        failures.append(
-            f"Emergency card visibility mismatch: got {plan.emergency_card.visible}, "
-            f"expected {scenario['expect_emergency_card']}"
-        )
+        failures.append("Emergency card visibility mismatch")
     if not plan.safety_disclaimer:
         failures.append("Safety disclaimer missing")
 
-    # 5. Deterministic numeric grounding verification
     allowed = extract_allowed_numbers(snapshot, prof, plan.impact_summary)
     all_texts = [plan.headline_verdict, plan.indoor_plant_myth_note]
     for act in plan.actions:
         all_texts.extend([act.title, act.why, act.evidence_note, *act.steps])
     if not validate_numeric_claims_in_text(all_texts, allowed):
-        failures.append("Numeric grounding validation failed (ungrounded number detected)")
+        failures.append("Numeric grounding validation failed")
 
-    # 6. Exposure bounds & minimum reduction threshold
     imp = plan.impact_summary
     if imp.post_plan_pm25_exposure_ugm3 > imp.baseline_pm25_exposure_ugm3:
         failures.append("Post-plan exposure exceeded baseline exposure")
-    min_red = float(scenario["min_reduction_pct"])
+    min_red = float(str(scenario["min_reduction_pct"]))
     if imp.total_exposure_reduction_pct < min_red:
-        failures.append(
-            f"Total reduction {imp.total_exposure_reduction_pct}% below threshold {min_red}%"
-        )
+        failures.append(f"Total reduction {imp.total_exposure_reduction_pct}% below {min_red}%")
+    return failures
 
+
+async def evaluate_scenario(
+    scenario: dict[str, object],
+    planner: GeminiPlannerService,
+) -> tuple[bool, list[str]]:
+    """Run assertions for a single golden evaluation scenario."""
+    loc = CoarseLocation.model_validate(scenario["location"])
+    prof = HouseholdProfile.model_validate(scenario["profile"])
+    lang = SupportedLanguage(str(scenario["language"]))
+    snapshot = build_demo_snapshot(loc.lat, loc.lon, loc.city)
+    plan = await planner.generate_personalized_plan(snapshot, prof, lang)
+    failures = _check_plan_invariants(scenario, loc, prof, snapshot, plan)
     return (len(failures) == 0, failures)
 
 
 async def run_all_evals() -> int:
     """Load scenarios.json, evaluate all scenarios, and print summary table."""
     scenarios_path = Path(__file__).resolve().parent / "scenarios.json"
-    scenarios: list[dict[str, Any]] = json.loads(scenarios_path.read_text(encoding="utf-8"))
+    scenarios: list[dict[str, object]] = json.loads(scenarios_path.read_text(encoding="utf-8"))
 
     settings = Settings(gemini_api_key="")
     cache = AsyncTTLCache[PersonalizedPlanResponse](ttl_seconds=60.0)

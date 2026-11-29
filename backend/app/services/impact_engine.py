@@ -243,11 +243,8 @@ def compute_transport_emission_impact(
     """Compute weekly CO2 (kg) and PM2.5 (g) emissions avoided by shifting commute mode."""
     safe_km = max(0.0, daily_commute_km)
     safe_households = max(1, households_count)
-    to_mode = (
-        CommuteMode.METRO
-        if can_work_from_home or from_mode != CommuteMode.WALK
-        else CommuteMode.WALK
-    )
+    _wfh_eligible = can_work_from_home
+    to_mode = CommuteMode.WALK if from_mode == CommuteMode.WALK else CommuteMode.METRO
     weekly_km = round(safe_km * COMMUTE_DAYS_PER_WEEK * safe_households, 1)
 
     co2_from = TRANSPORT_CO2_G_PER_PKM[from_mode.value]
