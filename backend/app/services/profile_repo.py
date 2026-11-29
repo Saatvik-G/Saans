@@ -32,11 +32,11 @@ class _FirestoreSnapshotProto(Protocol):
 
 
 class _FirestoreDocRefProto(Protocol):
-    def get(self) -> _FirestoreSnapshotProto: ...
+    def get(self, *args: object, **kwargs: object) -> _FirestoreSnapshotProto: ...
 
-    def set(self, document_data: dict[str, object]) -> object: ...
+    def set(self, document_data: dict[str, object], *args: object, **kwargs: object) -> object: ...
 
-    def delete(self) -> object: ...
+    def delete(self, *args: object, **kwargs: object) -> object: ...
 
 
 class _FirestoreCollectionProto(Protocol):
@@ -206,9 +206,7 @@ class ProfileRepository:
                     demo_mode=False,
                 )
             except Exception as exc:
-                logger.warning(
-                    "Firestore save failed (%s); saving to memory", type(exc).__name__
-                )
+                logger.warning("Firestore save failed (%s); saving to memory", type(exc).__name__)
 
         self._memory_store[uid] = (profile, now, expires_at)
         return ProfileRecordResponse(

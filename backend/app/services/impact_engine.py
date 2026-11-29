@@ -27,8 +27,8 @@ from backend.app.constants import (
     TRANSPORT_PM25_MG_PER_PKM,
 )
 from backend.app.models.domain import (
-    AQICategory,
     AirQualitySnapshot,
+    AQICategory,
     CommuteMode,
     ConfidenceLevel,
     CookingFuel,
@@ -171,8 +171,8 @@ def compute_window_sealing_impact(ambient_peak_pm25_ugm3: float) -> ImpactMetric
     open_indoor = safe_ambient * INFILTRATION_WINDOWS_OPEN
     sealed_indoor = safe_ambient * INFILTRATION_SEALED_GAPS_WET_MOP
     base_ratio = (
-        (INFILTRATION_WINDOWS_OPEN - INFILTRATION_SEALED_GAPS_WET_MOP) / INFILTRATION_WINDOWS_OPEN
-    )
+        INFILTRATION_WINDOWS_OPEN - INFILTRATION_SEALED_GAPS_WET_MOP
+    ) / INFILTRATION_WINDOWS_OPEN
     reduction_pct = (
         round(base_ratio * 100.0, 1)
         if open_indoor <= 0.0
@@ -243,7 +243,11 @@ def compute_transport_emission_impact(
     """Compute weekly CO2 (kg) and PM2.5 (g) emissions avoided by shifting commute mode."""
     safe_km = max(0.0, daily_commute_km)
     safe_households = max(1, households_count)
-    to_mode = CommuteMode.WALK if from_mode == CommuteMode.WALK else CommuteMode.METRO
+    to_mode = (
+        CommuteMode.METRO
+        if can_work_from_home or from_mode != CommuteMode.WALK
+        else CommuteMode.WALK
+    )
     weekly_km = round(safe_km * COMMUTE_DAYS_PER_WEEK * safe_households, 1)
 
     co2_from = TRANSPORT_CO2_G_PER_PKM[from_mode.value]
