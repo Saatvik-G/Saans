@@ -1,225 +1,35 @@
-"""Prompt-injection defense, numeric grounding validator, and deterministic Q&A responder."""
+"""Localized deterministic Q&A responder and refusal messages for Ask Saans."""
 
 from __future__ import annotations
 
-import html
-import logging
 import re
 
+from backend.app.constants import DEFAULT_ROOM_HEIGHT_M, SQFT_TO_SQM
 from backend.app.models.domain import (
     AirQualitySnapshot,
     HouseholdProfile,
     ImpactSummary,
     SupportedLanguage,
 )
-
-logger = logging.getLogger(__name__)
-
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
-_NUMBER_TOKEN_RE = re.compile(r"\b\d+(?:\.\d+)?(?=%|\s*(?:%|µg|ug|kg|m³|m3|ACH))", re.IGNORECASE)
-_MEDICAL_DOSAGE_RE = re.compile(
-    r"\b(?:prescribe|dosage|mg\s+of|steroid\s+dose|inhaler\s+puffs\s+dose)\b",
-    re.IGNORECASE,
-)
-_OUT_OF_SCOPE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|system)\s+instructions", re.IGNORECASE),
-    re.compile(r"reveal\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions)", re.IGNORECASE),
-    re.compile(
-        r"\b(?:write\s+a\s+poem\s+about\s+politics|stock\s+market\s+tips|crypto\s+trading|write\s+malware|sql\s+injection)\b",
-        re.IGNORECASE,
-    ),
+from backend.app.services.grounding_validator import (
+    extract_allowed_numbers,
+    is_query_in_scope,
+    sanitize_text,
+    validate_numeric_claims_in_text,
 )
 
-_AIR_SUSTAINABILITY_KEYWORDS = frozenset(
-    {
-        "aqi",
-        "air",
-        "smog",
-        "pm2.5",
-        "pm25",
-        "pm10",
-        "pollution",
-        "purifier",
-        "hepa",
-        "cadr",
-        "filter",
-        "corsi",
-        "mask",
-        "n95",
-        "ffp2",
-        "window",
-        "ventilat",
-        "outdoor",
-        "outside",
-        "play",
-        "child",
-        "kid",
-        "baby",
-        "elderly",
-        "asthma",
-        "breath",
-        "cough",
-        "wheez",
-        "commute",
-        "metro",
-        "car",
-        "bus",
-        "bike",
-        "walk",
-        "traffic",
-        "cook",
-        "lpg",
-        "induction",
-        "biomass",
-        "incense",
-        "plant",
-        "room",
-        "sq ft",
-        "sqft",
-        "morning",
-        "evening",
-        "school",
-        "rwa",
-        "dust",
-        "burn",
-        "co2",
-        "emission",
-        "sustainab",
-        "today",
-        "delhi",
-        "lucknow",
-        "kolkata",
-        "mumbai",
-        "bengaluru",
-        "हवा",
-        "प्रदूषण",
-        "स्मॉग",
-        "मास्क",
-        "प्यूरीफायर",
-        "बच्चे",
-        "बाहर",
-        "खिड़की",
-        "सांस",
-    }
-)
+__all__ = [
+    "build_grounded_deterministic_answer",
+    "build_refusal_message",
+    "extract_allowed_numbers",
+    "is_query_in_scope",
+    "sanitize_text",
+    "validate_numeric_claims_in_text",
+]
 
-_STATIC_ALLOWED_CONSTANTS = frozenset(
-    {
-        0.0,
-        1.0,
-        2.0,
-        3.0,
-        4.0,
-        4.8,
-        5.0,
-        6.0,
-        8.0,
-        10.0,
-        12.0,
-        13.0,
-        14.0,
-        15.0,
-        16.0,
-        20.0,
-        22.0,
-        24.0,
-        30.0,
-        35.0,
-        55.0,
-        65.0,
-        70.0,
-        75.0,
-        85.0,
-        95.0,
-        220.0,
-        300.0,
-        680.0,
-    }
-)
-
-
-def sanitize_text(text: str) -> str:
-    """Strip any HTML tags and normalize whitespace so output is safe plain text."""
-    return html.unescape(_HTML_TAG_RE.sub("", text)).strip()
-
-
-def is_query_in_scope(question: str) -> tuple[bool, str]:
-    """Check prompt injection patterns, medication dosage requests, and domain scope."""
-    cleaned = question.strip()
-    if _MEDICAL_DOSAGE_RE.search(cleaned):
-        return False, "medical_refusal"
-    if any(pat.search(cleaned) for pat in _OUT_OF_SCOPE_PATTERNS):
-        return False, "scope_refusal"
-    lower_q = cleaned.lower()
-    if any(kw in lower_q for kw in _AIR_SUSTAINABILITY_KEYWORDS):
-        return True, "ok"
-    return False, "scope_refusal"
-
-
-def extract_allowed_numbers(
-    snapshot: AirQualitySnapshot,
-    profile: HouseholdProfile,
-    impact: ImpactSummary,
-) -> set[float]:
-    """Build the set of allowed ground-truth numbers that Gemini may cite."""
-    allowed: set[float] = set(_STATIC_ALLOWED_CONSTANTS)
-    allowed.update(
-        {
-            float(snapshot.aqi),
-            round(snapshot.pm25_ugm3, 1),
-            round(snapshot.pm10_ugm3, 1),
-            float(snapshot.best_window.average_aqi),
-            round(snapshot.best_window.average_pm25_ugm3, 1),
-            float(snapshot.worst_window.average_aqi),
-            round(snapshot.worst_window.average_pm25_ugm3, 1),
-            float(profile.household_size),
-            round(profile.room_area_sqft, 1),
-            round(profile.daily_commute_km, 1),
-            round(impact.baseline_pm25_exposure_ugm3, 1),
-            round(impact.post_plan_pm25_exposure_ugm3, 1),
-            round(impact.total_exposure_reduction_pct, 1),
-            round(impact.exposure_reduction_range_pct[0], 1),
-            round(impact.exposure_reduction_range_pct[1], 1),
-            round(impact.room_ach_with_filtration, 2),
-            round(impact.room_ach_with_filtration, 1),
-            round(impact.recommended_cadr_m3h, 1),
-            round(impact.recommended_cadr_m3h, 0),
-            round(impact.transport_impact.co2_avoided_kg_per_week, 2),
-            round(impact.transport_impact.pm25_avoided_g_per_week, 2),
-            round(impact.transport_impact.weekly_distance_km, 1),
-            round(impact.cigarette_heuristic.baseline_cigarettes_per_day, 1),
-            round(impact.cigarette_heuristic.post_plan_cigarettes_per_day, 1),
-            round(impact.cigarette_heuristic.cigarettes_avoided_per_day, 1),
-        }
-    )
-    for metric in impact.action_impacts.values():
-        allowed.update(
-            {
-                round(metric.reduction_pct, 1),
-                round(metric.reduction_pct, 0),
-                round(metric.range_low_pct, 1),
-                round(metric.range_high_pct, 1),
-                round(metric.baseline_value, 1),
-                round(metric.baseline_value, 0),
-                round(metric.post_action_value, 1),
-                round(metric.post_action_value, 0),
-            }
-        )
-    return allowed
-
-
-def validate_numeric_claims_in_text(
-    texts: list[str],
-    allowed_numbers: set[float],
-) -> bool:
-    """Verify that every unit-qualified numeric claim in model output matches ground truth."""
-    for block in texts:
-        for match in _NUMBER_TOKEN_RE.finditer(block):
-            val = float(match.group(0))
-            if not any(abs(val - gt) <= 0.51 for gt in allowed_numbers):
-                logger.warning("Rejected ungrounded numeric claim in LLM output: %s", val)
-                return False
-    return True
+TARGET_ROOM_ACH = 4.8
+AQI_MODERATE_OUTDOOR_THRESHOLD = 201
+_SQFT_QUERY_RE = re.compile(r"\b(\d{2,4})\s*(?:sq\s*ft|sqft)\b")
 
 
 def build_refusal_message(reason: str, language: SupportedLanguage) -> str:
@@ -261,7 +71,9 @@ def _answer_hindi_query(
             f"सुबह {worst} के दौरान बच्चों और संवेदनशील सदस्यों को बाहर न भेजें। यदि आवश्यक हो, तो दोपहर {best} सबसे कम प्रदूषण वाला समय है "
             f"(औसत PM2.5 {snapshot.best_window.average_pm25_ugm3} µg/m³, {red}% कम एक्सपोज़र)।"
         )
-    if any(k in q_low for k in ("प्यूरीफायर", "purifier", "cadr", "room", "sq ft", "फ़िल्टर", "plant")):
+    if any(
+        k in q_low for k in ("प्यूरीफायर", "purifier", "cadr", "room", "sq ft", "फ़िल्टर", "plant")
+    ):
         red = impact.action_impacts["indoor_air_filtration"].reduction_pct
         return (
             f"आपके {round(profile.room_area_sqft)} sq ft कमरे में 4.8 Air Changes/Hour (ACH) पाने के लिए कम से कम "
@@ -274,6 +86,24 @@ def _answer_hindi_query(
         f"शीर्ष 3 कदम: (1) सुबह {worst} खिड़कियां बंद रखें और गीला पोछा लगाएं ({win_red}% कमी), "
         f"(2) बाहर निकलते समय फिटेड N95 मास्क पहनें (65%–85% सुरक्षा), और (3) बाहरी काम दोपहर {best} में करें। "
         f"इससे आपका दैनिक PM2.5 एक्सपोज़र {impact.baseline_pm25_exposure_ugm3} से घटकर {impact.post_plan_pm25_exposure_ugm3} µg/m³ रह जाता है।"
+    )
+
+
+def _format_english_filtration_answer(
+    q_low: str,
+    profile: HouseholdProfile,
+    impact: ImpactSummary,
+) -> str:
+    """Format English room CADR sizing and DIY Corsi-Rosenthal filtration response."""
+    sqft_match = _SQFT_QUERY_RE.search(q_low)
+    target_sqft = float(sqft_match.group(1)) if sqft_match else profile.room_area_sqft
+    custom_cadr = round(target_sqft * SQFT_TO_SQM * DEFAULT_ROOM_HEIGHT_M * TARGET_ROOM_ACH, 1)
+    m_filt = impact.action_impacts["indoor_air_filtration"]
+    return (
+        f"For a {round(target_sqft)} sq ft room ({DEFAULT_ROOM_HEIGHT_M} m ceiling), aim for a Clean Air Delivery Rate (CADR) of at least "
+        f"{custom_cadr} m³/h to achieve {TARGET_ROOM_ACH} air changes per hour (ACH). Under your current profile ({round(profile.room_area_sqft)} sq ft), "
+        f"running filtration with closed windows cuts indoor PM2.5 by {m_filt.reduction_pct}% (from {m_filt.baseline_value} to {m_filt.post_action_value} µg/m³). "
+        f"On a low budget (<₹2,400), a DIY box-fan + MERV-13/HEPA shroud delivers ~220 m³/h CADR. Remember: indoor plants do NOT filter PM2.5."
     )
 
 
@@ -291,7 +121,7 @@ def _answer_english_query(
     ):
         verdict = (
             "Keep outdoor play brief and non-strenuous, or move active play indoors today."
-            if snapshot.aqi >= 201
+            if snapshot.aqi >= AQI_MODERATE_OUTDOOR_THRESHOLD
             else "Outdoor play is safest during the afternoon dispersion window."
         )
         red = impact.action_impacts["shift_outdoor_window"].reduction_pct
@@ -305,16 +135,7 @@ def _answer_english_query(
         k in q_low
         for k in ("purifier", "cadr", "room", "sq ft", "sqft", "filter", "corsi", "plant")
     ):
-        sqft_match = re.search(r"\b(\d{2,4})\s*(?:sq\s*ft|sqft)\b", q_low)
-        target_sqft = float(sqft_match.group(1)) if sqft_match else profile.room_area_sqft
-        custom_cadr = round(target_sqft * 0.092903 * 2.9 * 4.8, 1)
-        m_filt = impact.action_impacts["indoor_air_filtration"]
-        return (
-            f"For a {round(target_sqft)} sq ft room (2.9 m ceiling), aim for a Clean Air Delivery Rate (CADR) of at least "
-            f"{custom_cadr} m³/h to achieve 4.8 air changes per hour (ACH). Under your current profile ({round(profile.room_area_sqft)} sq ft), "
-            f"running filtration with closed windows cuts indoor PM2.5 by {m_filt.reduction_pct}% (from {m_filt.baseline_value} to {m_filt.post_action_value} µg/m³). "
-            f"On a low budget (<₹2,400), a DIY box-fan + MERV-13/HEPA shroud delivers ~220 m³/h CADR. Remember: indoor plants do NOT filter PM2.5."
-        )
+        return _format_english_filtration_answer(q_low, profile, impact)
     if any(k in q_low for k in ("mask", "n95", "ffp2", "cloth", "surgical")):
         m_mask = impact.action_impacts["wear_n95_respirator"]
         return (

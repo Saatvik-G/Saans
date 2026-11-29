@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-import logging
 import time
 import uuid
 from collections import defaultdict
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.responses import JSONResponse
 from starlette.types import ASGIApp
 
+from backend.app.errors import (
+    PayloadTooLargeError,
+    RateLimitExceededError,
+    to_error_response,
+)
 from backend.app.logging_config import request_id_ctx
-
-logger = logging.getLogger(__name__)
 
 
 class TokenBucketRateLimiter:
@@ -38,6 +39,12 @@ class TokenBucketRateLimiter:
             return False
         self._buckets[key] = (tokens - 1.0, now)
         return True
+
+    def configure_capacity(self, rate_per_minute: int) -> None:
+        """Update rate limit capacity and clear existing token buckets."""
+        self._capacity = float(max(1, rate_per_minute))
+        self._refill_rate = self._capacity / 60.0
+        self._buckets.clear()
 
     def reset(self) -> None:
         """Clear all rate limit buckets."""
@@ -73,21 +80,9 @@ class SecurityAndObservabilityMiddleware(BaseHTTPMiddleware):
         token_ctx = request_id_ctx.set(req_id)
         try:
             if self._is_payload_too_large(request):
-                err = JSONResponse(
-                    status_code=413,
-                    content={"detail": "Request payload exceeds maximum allowed size (32 KB)."},
-                )
-                return self._attach_headers(err, req_id)
-
+                return self._attach_headers(to_error_response(PayloadTooLargeError()), req_id)
             if self._is_rate_limited(request):
-                err = JSONResponse(
-                    status_code=429,
-                    content={
-                        "detail": "Rate limit exceeded. Please slow down and try again shortly."
-                    },
-                )
-                return self._attach_headers(err, req_id)
-
+                return self._attach_headers(to_error_response(RateLimitExceededError()), req_id)
             response = await call_next(request)
             return self._attach_headers(response, req_id)
         finally:

@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { HourlyForecastPoint } from "../types/api";
+import { themed, type ThemeFlags, type ThemeVariants } from "../utils/theme";
 
 interface ForecastDataTableProps {
   hourlyForecast: HourlyForecastPoint[];
@@ -8,12 +9,19 @@ interface ForecastDataTableProps {
   severeMode: boolean;
 }
 
+const TABLE_HEAD: ThemeVariants = {
+  severe: "bg-slate-800 text-yellow-300",
+  dark: "bg-night-surface text-night-text",
+  light: "bg-paper-warm text-ink",
+};
+
 export const ForecastDataTable: React.FC<ForecastDataTableProps> = ({
   hourlyForecast,
   darkMode,
   severeMode,
 }) => {
   const { t } = useTranslation();
+  const theme: ThemeFlags = { darkMode, severeMode };
 
   return (
     <div role="region" aria-label={t("snapshot.tableCaption")} className="border-2 border-current">
@@ -22,15 +30,7 @@ export const ForecastDataTable: React.FC<ForecastDataTableProps> = ({
         className="w-full text-left text-xs md:text-sm font-mono"
       >
         <caption className="sr-only">{t("snapshot.tableCaption")}</caption>
-        <thead
-          className={
-            severeMode
-              ? "bg-slate-800 text-yellow-300"
-              : darkMode
-                ? "bg-night-surface text-night-text"
-                : "bg-paper-warm text-ink"
-          }
-        >
+        <thead className={themed(TABLE_HEAD, theme)}>
           <tr>
             <th scope="col" className="px-3 py-2 font-bold">
               Hour

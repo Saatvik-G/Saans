@@ -1,11 +1,4 @@
-"""Firestore & resilient local fallback repository for coarse household profiles.
-
-Implements:
-- Server-side Firebase Anonymous Auth ID token verification (with safe demo-UID fallback)
-- 30-day TTL timestamp (`expires_at_iso`) on all stored documents
-- Strict PII minimization (only coarse HouseholdProfile attributes are persisted)
-- Real deletion via `delete_profile(uid)` ("Delete my data")
-"""
+"""Firestore & resilient local fallback repository for coarse household profiles."""
 
 from __future__ import annotations
 
@@ -33,9 +26,7 @@ class _FirestoreSnapshotProto(Protocol):
 
 class _FirestoreDocRefProto(Protocol):
     def get(self, *args: object, **kwargs: object) -> _FirestoreSnapshotProto: ...
-
     def set(self, document_data: dict[str, object], *args: object, **kwargs: object) -> object: ...
-
     def delete(self, *args: object, **kwargs: object) -> object: ...
 
 
@@ -45,6 +36,25 @@ class _FirestoreCollectionProto(Protocol):
 
 class _FirestoreClientProto(Protocol):
     def collection(self, *collection_path: str) -> _FirestoreCollectionProto: ...
+
+
+def _build_record(
+    uid: str,
+    profile: HouseholdProfile,
+    updated_iso: str,
+    expires_iso: str,
+    backend: str,
+    demo_mode: bool,
+) -> ProfileRecordResponse:
+    """Construct a uniform ProfileRecordResponse."""
+    return ProfileRecordResponse(
+        uid=uid,
+        profile=profile,
+        updated_at_iso=updated_iso,
+        expires_at_iso=expires_iso,
+        storage_backend=backend,
+        demo_mode=demo_mode,
+    )
 
 
 def _verify_bearer_token(token: str, gcp_project_id: str) -> tuple[str, bool]:
@@ -106,17 +116,11 @@ class ProfileRepository:
                     firestore.Client(project=self._settings.gcp_project_id),
                 )
             except Exception as exc:
-                logger.warning(
-                    "Firestore client init failed (%s); using in-memory store", type(exc).__name__
-                )
+                logger.warning("Firestore client init failed (%s)", type(exc).__name__)
                 self._firestore_client = None
         return self._firestore_client
 
-    def _try_get_firestore_profile(
-        self,
-        uid: str,
-        now: datetime,
-    ) -> ProfileRecordResponse | None:
+    def _try_get_firestore_profile(self, uid: str, now: datetime) -> ProfileRecordResponse | None:
         """Attempt to fetch an unexpired profile from Firestore; return None on miss or error."""
         fs = self._get_firestore()
         if fs is None:
@@ -132,13 +136,14 @@ class ProfileRepository:
                 doc_ref.delete()
                 return None
             prof = HouseholdProfile.model_validate(data.get("profile", {}))
-            return ProfileRecordResponse(
-                uid=uid,
-                profile=prof,
-                updated_at_iso=str(data.get("updated_at_iso", now.isoformat())),
-                expires_at_iso=exp_str or (now + timedelta(days=PROFILE_TTL_DAYS)).isoformat(),
-                storage_backend="firestore",
-                demo_mode=False,
+            default_exp = (now + timedelta(days=PROFILE_TTL_DAYS)).isoformat()
+            return _build_record(
+                uid,
+                prof,
+                str(data.get("updated_at_iso", now.isoformat())),
+                exp_str or default_exp,
+                "firestore",
+                False,
             )
         except Exception as exc:
             logger.warning("Firestore get failed (%s); falling back to memory", type(exc).__name__)
@@ -156,24 +161,51 @@ class ProfileRepository:
         if record is not None:
             prof, updated_at, expires_at = record
             if expires_at >= now:
-                return ProfileRecordResponse(
-                    uid=uid,
-                    profile=prof,
-                    updated_at_iso=updated_at.isoformat(),
-                    expires_at_iso=expires_at.isoformat(),
-                    storage_backend="in-memory-ttl",
-                    demo_mode=True,
+                return _build_record(
+                    uid,
+                    prof,
+                    updated_at.isoformat(),
+                    expires_at.isoformat(),
+                    "in-memory-ttl",
+                    True,
                 )
             self._memory_store.pop(uid, None)
 
-        return ProfileRecordResponse(
-            uid=uid,
-            profile=HouseholdProfile(),
-            updated_at_iso=now.isoformat(),
-            expires_at_iso=(now + timedelta(days=PROFILE_TTL_DAYS)).isoformat(),
-            storage_backend="default-ephemeral",
-            demo_mode=True,
+        return _build_record(
+            uid,
+            HouseholdProfile(),
+            now.isoformat(),
+            (now + timedelta(days=PROFILE_TTL_DAYS)).isoformat(),
+            "default-ephemeral",
+            True,
         )
+
+    def _try_save_firestore_profile(
+        self,
+        uid: str,
+        profile: HouseholdProfile,
+        now: datetime,
+        expires_at: datetime,
+    ) -> bool:
+        """Attempt to persist a profile document to Firestore; return True on success."""
+        fs = self._get_firestore()
+        if fs is None:
+            return False
+        try:
+            doc_ref = fs.collection(self._settings.firestore_collection).document(uid)
+            doc_ref.set(
+                {
+                    "uid": uid,
+                    "profile": profile.model_dump(),
+                    "updated_at_iso": now.isoformat(),
+                    "expires_at_iso": expires_at.isoformat(),
+                    "ttl_timestamp": expires_at,
+                }
+            )
+            return True
+        except Exception as exc:
+            logger.warning("Firestore save failed (%s); saving to memory", type(exc).__name__)
+            return False
 
     async def save_profile(
         self,
@@ -184,38 +216,14 @@ class ProfileRepository:
         """Upsert a coarse household profile with a 30-day TTL."""
         now = datetime.now(UTC)
         expires_at = now + timedelta(days=PROFILE_TTL_DAYS)
-        fs = self._get_firestore()
-        if fs is not None and not is_demo_auth:
-            try:
-                doc_ref = fs.collection(self._settings.firestore_collection).document(uid)
-                doc_ref.set(
-                    {
-                        "uid": uid,
-                        "profile": profile.model_dump(),
-                        "updated_at_iso": now.isoformat(),
-                        "expires_at_iso": expires_at.isoformat(),
-                        "ttl_timestamp": expires_at,
-                    }
-                )
-                return ProfileRecordResponse(
-                    uid=uid,
-                    profile=profile,
-                    updated_at_iso=now.isoformat(),
-                    expires_at_iso=expires_at.isoformat(),
-                    storage_backend="firestore",
-                    demo_mode=False,
-                )
-            except Exception as exc:
-                logger.warning("Firestore save failed (%s); saving to memory", type(exc).__name__)
+        if not is_demo_auth and self._try_save_firestore_profile(uid, profile, now, expires_at):
+            return _build_record(
+                uid, profile, now.isoformat(), expires_at.isoformat(), "firestore", False
+            )
 
         self._memory_store[uid] = (profile, now, expires_at)
-        return ProfileRecordResponse(
-            uid=uid,
-            profile=profile,
-            updated_at_iso=now.isoformat(),
-            expires_at_iso=expires_at.isoformat(),
-            storage_backend="in-memory-ttl",
-            demo_mode=True,
+        return _build_record(
+            uid, profile, now.isoformat(), expires_at.isoformat(), "in-memory-ttl", True
         )
 
     async def delete_profile(self, uid: str, is_demo_auth: bool = True) -> DeleteProfileResponse:
@@ -224,8 +232,7 @@ class ProfileRepository:
         fs = self._get_firestore()
         if fs is not None and not is_demo_auth:
             try:
-                doc_ref = fs.collection(self._settings.firestore_collection).document(uid)
-                doc_ref.delete()
+                fs.collection(self._settings.firestore_collection).document(uid).delete()
                 deleted = True
             except Exception as exc:
                 logger.warning("Firestore delete failed (%s)", type(exc).__name__)

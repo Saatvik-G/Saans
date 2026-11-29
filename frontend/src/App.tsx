@@ -9,19 +9,30 @@ import { HouseholdProfileForm } from "./components/HouseholdProfileForm";
 import { LocationSelector } from "./components/LocationSelector";
 import { SafetyBanner } from "./components/SafetyBanner";
 import { useSaansAlmanac } from "./hooks/useSaansAlmanac";
+import { themed, type ThemeFlags, type ThemeVariants } from "./utils/theme";
+
+const APP_SHELL_THEME: ThemeVariants = {
+  severe: "severe-contrast-mode bg-slate-950 text-white",
+  dark: "dark-almanac-mode dark bg-night text-night-text",
+  light: "bg-paper text-ink",
+};
+
+const FOOTER_THEME: ThemeVariants = {
+  severe: "bg-slate-950 border-yellow-400 text-slate-300",
+  dark: "bg-night-surface border-night-border text-night-muted",
+  light: "bg-paper-warm border-ink text-ink-muted",
+};
 
 export const App: React.FC = () => {
   const state = useSaansAlmanac();
-
-  const themeClass = state.severeMode
-    ? "severe-contrast-mode bg-slate-950 text-white"
-    : state.darkMode
-      ? "dark-almanac-mode dark bg-night text-night-text"
-      : "bg-paper text-ink";
+  const theme: ThemeFlags = { darkMode: state.darkMode, severeMode: state.severeMode };
 
   return (
     <ErrorBoundary>
-      <div lang={state.language} className={`min-h-screen flex flex-col ${themeClass}`}>
+      <div
+        lang={state.language}
+        className={`min-h-screen flex flex-col ${themed(APP_SHELL_THEME, theme)}`}
+      >
         <Header
           language={state.language}
           onToggleLanguage={state.handleToggleLanguage}
@@ -112,15 +123,7 @@ export const App: React.FC = () => {
           )}
         </main>
 
-        <footer
-          className={`border-t-2 py-6 px-4 text-xs font-mono ${
-            state.severeMode
-              ? "bg-slate-950 border-yellow-400 text-slate-300"
-              : state.darkMode
-                ? "bg-night-surface border-night-border text-night-muted"
-                : "bg-paper-warm border-ink text-ink-muted"
-          }`}
-        >
+        <footer className={`border-t-2 py-6 px-4 text-xs font-mono ${themed(FOOTER_THEME, theme)}`}>
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <strong>Saans ("breath")</strong> — Breathe smarter through smog season. Citizen

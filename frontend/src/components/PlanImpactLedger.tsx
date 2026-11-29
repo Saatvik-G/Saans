@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { PersonalizedPlanResponse } from "../types/api";
+import { themed, type ThemeFlags, type ThemeVariants } from "../utils/theme";
 import { ImpactExplanationDrawer } from "./ImpactExplanationModal";
 
 interface PlanImpactLedgerProps {
@@ -9,6 +10,18 @@ interface PlanImpactLedgerProps {
   severeMode: boolean;
 }
 
+const MYTH_CALLOUT: ThemeVariants = {
+  severe: "bg-slate-950 border-yellow-400 text-yellow-200",
+  dark: "bg-night border-amber-500/60 text-amber-200",
+  light: "bg-paper-warm border-ink text-ink",
+};
+
+const HEURISTIC_BOX: ThemeVariants = {
+  severe: "bg-slate-950 border-slate-600 text-slate-200",
+  dark: "bg-night border-night-border text-night-muted",
+  light: "bg-paper border-paper-border text-ink-muted",
+};
+
 export const PlanImpactLedger: React.FC<PlanImpactLedgerProps> = ({
   plan,
   darkMode,
@@ -16,10 +29,10 @@ export const PlanImpactLedger: React.FC<PlanImpactLedgerProps> = ({
 }) => {
   const { t } = useTranslation();
   const { impact_summary: impact } = plan;
+  const theme: ThemeFlags = { darkMode, severeMode };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 border-2 border-current divide-y lg:divide-y-0 lg:divide-x divide-current/30">
-      {/* 1. 24-Hour Personal PM2.5 Exposure Score */}
       <div data-testid="exposure-score-card" className="p-5">
         <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
           {t("plan.exposureCardTitle")}
@@ -59,7 +72,6 @@ export const PlanImpactLedger: React.FC<PlanImpactLedgerProps> = ({
         />
       </div>
 
-      {/* 2. Room Filtration & CADR Sizing + Indoor Plants Myth Note */}
       <div className="p-5">
         <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
           {t("plan.cadrTitle")}
@@ -75,19 +87,12 @@ export const PlanImpactLedger: React.FC<PlanImpactLedgerProps> = ({
         </div>
         <p
           data-testid="indoor-plant-myth-note"
-          className={`mt-3 p-3 text-xs font-medium border ${
-            severeMode
-              ? "bg-slate-950 border-yellow-400 text-yellow-200"
-              : darkMode
-                ? "bg-night border-amber-500/60 text-amber-200"
-                : "bg-paper-warm border-ink text-ink"
-          }`}
+          className={`mt-3 p-3 text-xs font-medium border ${themed(MYTH_CALLOUT, theme)}`}
         >
           {plan.indoor_plant_myth_note}
         </p>
       </div>
 
-      {/* 3. Weekly Low-Emission Transport & Communication Heuristic */}
       <div className="p-5">
         <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
           {t("plan.transportTitle")}
@@ -109,15 +114,7 @@ export const PlanImpactLedger: React.FC<PlanImpactLedgerProps> = ({
           </div>
         </div>
 
-        <div
-          className={`mt-3 p-2.5 border text-xs ${
-            severeMode
-              ? "bg-slate-950 border-slate-600 text-slate-200"
-              : darkMode
-                ? "bg-night border-night-border text-night-muted"
-                : "bg-paper border-paper-border text-ink-muted"
-          }`}
-        >
+        <div className={`mt-3 p-2.5 border text-xs ${themed(HEURISTIC_BOX, theme)}`}>
           <div className="font-mono font-bold uppercase">{t("plan.heuristicTitle")}:</div>
           <div className="mt-0.5 font-mono">
             {impact.cigarette_heuristic.baseline_cigarettes_per_day} →{" "}

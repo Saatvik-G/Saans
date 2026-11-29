@@ -19,6 +19,9 @@ from backend.app.models.domain import (
 )
 from backend.app.services.impact_engine import classify_naqi
 
+BEST_WINDOW_HOURS = (13, 16, "13:00", "16:00")
+WORST_WINDOW_HOURS = (6, 10, "06:00", "10:00")
+
 DEMO_LOCATIONS: list[LocationSuggestion] = [
     LocationSuggestion(
         name="Delhi", state_or_country="NCT of Delhi, India", lat=28.61, lon=77.21, demo_mode=True
@@ -147,7 +150,6 @@ def resolve_closest_demo_city(lat: float, lon: float, requested_city: str | None
         for alias, target in _CITY_ALIASES.items():
             if alias in norm:
                 return target
-
     return min(
         _CITY_BASELINES,
         key=lambda k: (lat - _CITY_BASELINES[k][1]) ** 2 + (lon - _CITY_BASELINES[k][2]) ** 2,
@@ -175,7 +177,7 @@ def _generate_diurnal_points(
     return hourly
 
 
-def _summarize_window(
+def summarize_time_window(
     points: list[HourlyForecastPoint],
     start_hour: str,
     end_hour: str,
@@ -197,27 +199,14 @@ def build_demo_snapshot(
     city_hint: str | None = None,
 ) -> AirQualitySnapshot:
     """Construct a complete, deterministic 24-hour AirQualitySnapshot for demo/fallback mode."""
-    rounded_lat = round(lat, 2)
-    rounded_lon = round(lon, 2)
+    rounded_lat, rounded_lon = round(lat, 2), round(lon, 2)
     key = resolve_closest_demo_city(rounded_lat, rounded_lon, city_hint)
     city_name, _clat, _clon, base_aqi, base_pm25, base_pm10, advisory = _CITY_BASELINES[key]
-
     display_city = city_hint.strip() if city_hint and city_hint.strip() else city_name
     cat, icon = classify_naqi(base_aqi)
     hourly = _generate_diurnal_points(base_aqi, base_pm25, base_pm10)
-
-    best_window = _summarize_window(
-        hourly[13:16],
-        "13:00",
-        "16:00",
-        "Lowest PM2.5 window due to afternoon solar heating and deeper atmospheric mixing.",
-    )
-    worst_window = _summarize_window(
-        hourly[6:10],
-        "06:00",
-        "10:00",
-        "Highest PM2.5 trap due to cold morning thermal inversion and rush-hour emissions.",
-    )
+    b_start, b_end, b_from, b_to = BEST_WINDOW_HOURS
+    w_start, w_end, w_from, w_to = WORST_WINDOW_HOURS
 
     return AirQualitySnapshot(
         location=CoarseLocation(city=display_city, lat=rounded_lat, lon=rounded_lon),
@@ -230,8 +219,18 @@ def build_demo_snapshot(
         pm10_ugm3=base_pm10,
         health_advisory=advisory,
         hourly_forecast=hourly,
-        best_window=best_window,
-        worst_window=worst_window,
+        best_window=summarize_time_window(
+            hourly[b_start:b_end],
+            b_from,
+            b_to,
+            "Lowest PM2.5 window due to afternoon solar heating and deeper atmospheric mixing.",
+        ),
+        worst_window=summarize_time_window(
+            hourly[w_start:w_end],
+            w_from,
+            w_to,
+            "Highest PM2.5 trap due to cold morning thermal inversion and rush-hour emissions.",
+        ),
         updated_at_iso=datetime.now(UTC).isoformat(),
         demo_mode=True,
         source_note=f"Saans Winter Smog Reference Dataset ({city_name} CPCB/Google AQ profile — Demo Mode)",

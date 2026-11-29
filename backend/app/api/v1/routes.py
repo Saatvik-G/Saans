@@ -26,12 +26,28 @@ from backend.app.models.api import (
     PlanRequest,
     ProfileRecordResponse,
 )
-from backend.app.models.domain import AirQualitySnapshot, HouseholdProfile
+from backend.app.models.domain import AirQualitySnapshot, CoarseLocation, HouseholdProfile
 from backend.app.services.air_service import AirQualityService
-from backend.app.services.gemini_service import GeminiPlannerService, build_community_action_brief
+from backend.app.services.community_service import build_community_action_brief
+from backend.app.services.gemini_service import GeminiPlannerService
 from backend.app.services.profile_repo import ProfileRepository, verify_firebase_or_demo_uid
 
 router = APIRouter(prefix="/api/v1", tags=["v1"])
+
+_CACHE_CONTROL_15M = "public, max-age=900"
+
+
+async def _snapshot_for_location(
+    air_service: AirQualityService,
+    location: CoarseLocation,
+) -> AirQualitySnapshot:
+    """Fetch or return cached AirQualitySnapshot for a CoarseLocation."""
+    snapshot, _etag = await air_service.get_air_snapshot(
+        lat=location.lat,
+        lon=location.lon,
+        city_hint=location.city,
+    )
+    return snapshot
 
 
 @router.get("/locations", response_model=LocationSearchResponse)
@@ -54,12 +70,11 @@ async def get_air_quality_snapshot(
 ) -> AirQualitySnapshot | Response:
     """Return normalized current AQI, pollutants, 24h forecast, and best/worst windows (15m cached)."""
     snapshot, etag = await air_service.get_air_snapshot(lat=lat, lon=lon, city_hint=city)
-    if_none_match = request.headers.get("if-none-match")
     response.headers["ETag"] = etag
-    response.headers["Cache-Control"] = "public, max-age=900"
-    if if_none_match and if_none_match == etag:
+    response.headers["Cache-Control"] = _CACHE_CONTROL_15M
+    if request.headers.get("if-none-match") == etag:
         return Response(
-            status_code=304, headers={"ETag": etag, "Cache-Control": "public, max-age=900"}
+            status_code=304, headers={"ETag": etag, "Cache-Control": _CACHE_CONTROL_15M}
         )
     return snapshot
 
@@ -71,11 +86,7 @@ async def create_personalized_plan(
     gemini_service: GeminiPlannerService = Depends(get_gemini_service),
 ) -> PersonalizedPlanResponse:
     """Generate a personalized daily smog plan grounded in deterministic Impact Engine calculations."""
-    snapshot, _etag = await air_service.get_air_snapshot(
-        lat=payload.location.lat,
-        lon=payload.location.lon,
-        city_hint=payload.location.city,
-    )
+    snapshot = await _snapshot_for_location(air_service, payload.location)
     return await gemini_service.generate_personalized_plan(
         snapshot=snapshot,
         profile=payload.profile,
@@ -90,11 +101,7 @@ async def stream_ask_saans_chat(
     gemini_service: GeminiPlannerService = Depends(get_gemini_service),
 ) -> StreamingResponse:
     """Stream grounded Q&A via Server-Sent Events (SSE) scoped to air quality & sustainability."""
-    snapshot, _etag = await air_service.get_air_snapshot(
-        lat=payload.location.lat,
-        lon=payload.location.lon,
-        city_hint=payload.location.city,
-    )
+    snapshot = await _snapshot_for_location(air_service, payload.location)
 
     async def _event_generator() -> AsyncIterator[str]:
         async for chunk in gemini_service.stream_chat_answer(
@@ -120,11 +127,7 @@ async def create_community_brief(
     air_service: AirQualityService = Depends(get_air_service),
 ) -> CommunityBriefResponse:
     """Generate a shareable Neighborhood Action Brief for RWAs and schools with N-household impact."""
-    snapshot, _etag = await air_service.get_air_snapshot(
-        lat=payload.location.lat,
-        lon=payload.location.lon,
-        city_hint=payload.location.city,
-    )
+    snapshot = await _snapshot_for_location(air_service, payload.location)
     return build_community_action_brief(payload, snapshot)
 
 

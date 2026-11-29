@@ -80,9 +80,7 @@ def test_payload_size_limit_413(client: TestClient) -> None:
 
 def test_rate_limiting_429(client: TestClient) -> None:
     limiter = get_rate_limiter()
-    # Set tight capacity for test
-    limiter._capacity = 3.0
-    limiter._buckets.clear()
+    limiter.configure_capacity(3)
 
     headers = {"X-Anonymous-UID": "test_rate_limit_uid"}
     for _ in range(3):
@@ -93,6 +91,4 @@ def test_rate_limiting_429(client: TestClient) -> None:
     assert blocked_resp.status_code == 429
     assert "Rate limit exceeded" in blocked_resp.json()["detail"]
 
-    # Restore default capacity
-    limiter._capacity = 60.0
-    limiter._buckets.clear()
+    limiter.configure_capacity(60)

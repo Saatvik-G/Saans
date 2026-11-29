@@ -11,6 +11,8 @@ import type {
 } from "../types/api";
 import { getOrCreateAnonymousUid, roundCoordinate } from "./storage";
 
+const DEFAULT_COMMUNITY_COMMUTE_KM = 12.0;
+
 function getHeaders(): HeadersInit {
   return {
     "Content-Type": "application/json",
@@ -18,32 +20,38 @@ function getHeaders(): HeadersInit {
   };
 }
 
+function toCoarseLocation(location: CoarseLocation): CoarseLocation {
+  return {
+    city: location.city,
+    lat: roundCoordinate(location.lat),
+    lon: roundCoordinate(location.lon),
+  };
+}
+
+async function requestJson<T>(url: string, label: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { ...init, headers: getHeaders() });
+  if (!res.ok) {
+    throw new Error(`${label} failed: ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
 export async function searchLocationsApi(query: string): Promise<LocationSearchResponse> {
   const params = new URLSearchParams({ q: query.trim() });
-  const res = await fetch(`/api/v1/locations?${params.toString()}`, {
-    headers: getHeaders(),
-  });
-  if (!res.ok) {
-    throw new Error(`Location search failed: ${res.status}`);
-  }
-  return (await res.json()) as LocationSearchResponse;
+  return requestJson<LocationSearchResponse>(
+    `/api/v1/locations?${params.toString()}`,
+    "Location search"
+  );
 }
 
 export async function fetchAirSnapshotApi(location: CoarseLocation): Promise<AirQualitySnapshot> {
-  const lat = roundCoordinate(location.lat);
-  const lon = roundCoordinate(location.lon);
+  const safe = toCoarseLocation(location);
   const params = new URLSearchParams({
-    lat: lat.toFixed(2),
-    lon: lon.toFixed(2),
-    city: location.city,
+    lat: safe.lat.toFixed(2),
+    lon: safe.lon.toFixed(2),
+    city: safe.city,
   });
-  const res = await fetch(`/api/v1/air?${params.toString()}`, {
-    headers: getHeaders(),
-  });
-  if (!res.ok) {
-    throw new Error(`Air snapshot fetch failed: ${res.status}`);
-  }
-  return (await res.json()) as AirQualitySnapshot;
+  return requestJson<AirQualitySnapshot>(`/api/v1/air?${params.toString()}`, "Air snapshot fetch");
 }
 
 export async function generatePlanApi(
@@ -51,24 +59,15 @@ export async function generatePlanApi(
   profile: HouseholdProfile,
   language: SupportedLanguage
 ): Promise<PersonalizedPlanResponse> {
-  const safeLocation: CoarseLocation = {
-    city: location.city,
-    lat: roundCoordinate(location.lat),
-    lon: roundCoordinate(location.lon),
-  };
-  const res = await fetch("/api/v1/plan", {
+  const safeLocation = toCoarseLocation(location);
+  return requestJson<PersonalizedPlanResponse>("/api/v1/plan", "Plan generation", {
     method: "POST",
-    headers: getHeaders(),
     body: JSON.stringify({
       location: safeLocation,
       profile: { ...profile, city: safeLocation.city },
       language,
     }),
   });
-  if (!res.ok) {
-    throw new Error(`Plan generation failed: ${res.status}`);
-  }
-  return (await res.json()) as PersonalizedPlanResponse;
 }
 
 export async function generateCommunityBriefApi(
@@ -76,48 +75,41 @@ export async function generateCommunityBriefApi(
   participatingHouseholds: number,
   language: SupportedLanguage
 ): Promise<CommunityBriefResponse> {
-  const safeLocation: CoarseLocation = {
-    city: location.city,
-    lat: roundCoordinate(location.lat),
-    lon: roundCoordinate(location.lon),
-  };
-  const res = await fetch("/api/v1/community-brief", {
+  return requestJson<CommunityBriefResponse>("/api/v1/community-brief", "Community brief request", {
     method: "POST",
-    headers: getHeaders(),
     body: JSON.stringify({
-      location: safeLocation,
+      location: toCoarseLocation(location),
       participating_households: participatingHouseholds,
-      avg_commute_Shift_km_per_day: 12.0,
+      avg_commute_Shift_km_per_day: DEFAULT_COMMUNITY_COMMUTE_KM,
       language,
     }),
   });
-  if (!res.ok) {
-    throw new Error(`Community brief request failed: ${res.status}`);
-  }
-  return (await res.json()) as CommunityBriefResponse;
 }
 
 export async function saveProfileApi(profile: HouseholdProfile): Promise<ProfileRecordResponse> {
-  const res = await fetch("/api/v1/profile", {
+  return requestJson<ProfileRecordResponse>("/api/v1/profile", "Profile save", {
     method: "PUT",
-    headers: getHeaders(),
     body: JSON.stringify(profile),
   });
-  if (!res.ok) {
-    throw new Error(`Profile save failed: ${res.status}`);
-  }
-  return (await res.json()) as ProfileRecordResponse;
 }
 
 export async function deleteProfileApi(): Promise<DeleteProfileResponse> {
-  const res = await fetch("/api/v1/profile", {
+  return requestJson<DeleteProfileResponse>("/api/v1/profile", "Profile delete", {
     method: "DELETE",
-    headers: getHeaders(),
   });
-  if (!res.ok) {
-    throw new Error(`Profile delete failed: ${res.status}`);
+}
+
+function parseSseDataLine(line: string): { done: boolean; text: string | null } {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) return { done: false, text: null };
+  const payloadStr = trimmed.slice(5).trim();
+  if (payloadStr === "[DONE]") return { done: true, text: null };
+  try {
+    const parsed = JSON.parse(payloadStr) as { text?: string };
+    return { done: false, text: parsed.text ?? null };
+  } catch {
+    return { done: false, text: null };
   }
-  return (await res.json()) as DeleteProfileResponse;
 }
 
 export async function streamChatApi(
@@ -127,17 +119,12 @@ export async function streamChatApi(
   language: SupportedLanguage,
   onChunk: (textChunk: string) => void
 ): Promise<void> {
-  const safeLocation: CoarseLocation = {
-    city: location.city,
-    lat: roundCoordinate(location.lat),
-    lon: roundCoordinate(location.lon),
-  };
   const res = await fetch("/api/v1/chat", {
     method: "POST",
     headers: getHeaders(),
     body: JSON.stringify({
       question,
-      location: safeLocation,
+      location: toCoarseLocation(location),
       profile,
       language,
     }),
@@ -150,29 +137,16 @@ export async function streamChatApi(
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
 
-  let reading = true;
-  while (reading) {
+  for (;;) {
     const { value, done } = await reader.read();
-    if (done) {
-      reading = false;
-      break;
-    }
+    if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const payloadStr = trimmed.slice(5).trim();
-      if (payloadStr === "[DONE]") return;
-      try {
-        const parsed = JSON.parse(payloadStr) as { text?: string };
-        if (parsed.text) {
-          onChunk(parsed.text);
-        }
-      } catch {
-        // Ignore partial SSE frame
-      }
+      const frame = parseSseDataLine(line);
+      if (frame.done) return;
+      if (frame.text) onChunk(frame.text);
     }
   }
 }

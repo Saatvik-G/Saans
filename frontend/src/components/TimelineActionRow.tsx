@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { PlanActionItem, TimeOfDaySlot } from "../types/api";
+import { themed, type ThemeFlags, type ThemeVariants } from "../utils/theme";
 import { ImpactExplanationDrawer } from "./ImpactExplanationModal";
 
 interface TimelineActionRowProps {
@@ -19,6 +20,18 @@ const SLOT_CLOCK_LABELS: Record<TimeOfDaySlot, string> = {
   night: "21:30 – 06:00",
 };
 
+const CATEGORY_BADGE: ThemeVariants = {
+  severe: "border-yellow-400 bg-yellow-400 text-slate-950",
+  dark: "border-teal-400 text-teal-300",
+  light: "border-ink bg-paper-warm text-ink",
+};
+
+const MARGIN_CALLOUT: ThemeVariants = {
+  severe: "bg-slate-950 border-yellow-400",
+  dark: "bg-night border-teal-400",
+  light: "bg-paper-warm border-verdigris",
+};
+
 export const TimelineActionRow: React.FC<TimelineActionRowProps> = ({
   act,
   index,
@@ -27,13 +40,14 @@ export const TimelineActionRow: React.FC<TimelineActionRowProps> = ({
   simpleMode,
 }) => {
   const { t } = useTranslation();
+  const theme: ThemeFlags = { darkMode, severeMode };
+  const visibleSteps = simpleMode ? act.steps.slice(0, 2) : act.steps;
 
   return (
     <article
       data-testid={`action-card-${act.action_id}`}
       className="py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
     >
-      {/* Left Margin: Chronological Timetable Spine */}
       <div className="lg:col-span-3 space-y-1">
         <div className="font-mono text-xs font-bold uppercase tracking-widest opacity-75">
           ENTRY 0{index + 1} • {SLOT_CLOCK_LABELS[act.time_of_day]}
@@ -42,13 +56,7 @@ export const TimelineActionRow: React.FC<TimelineActionRowProps> = ({
           {t(`plan.slots.${act.time_of_day}`)}
         </div>
         <div
-          className={`inline-block px-2 py-0.5 text-[11px] font-mono font-bold uppercase border ${
-            severeMode
-              ? "border-yellow-400 bg-yellow-400 text-slate-950"
-              : darkMode
-                ? "border-teal-400 text-teal-300"
-                : "border-ink bg-paper-warm text-ink"
-          }`}
+          className={`inline-block px-2 py-0.5 text-[11px] font-mono font-bold uppercase border ${themed(CATEGORY_BADGE, theme)}`}
         >
           {t(`plan.categories.${act.action_category}`)}
         </div>
@@ -58,7 +66,6 @@ export const TimelineActionRow: React.FC<TimelineActionRowProps> = ({
         </div>
       </div>
 
-      {/* Center Column: Field Guide Narrative & Steps */}
       <div className="lg:col-span-5 space-y-2.5">
         <h3 className="font-serif text-lg md:text-xl font-bold leading-snug">{act.title}</h3>
         <p className="text-sm leading-relaxed">{act.why}</p>
@@ -68,23 +75,14 @@ export const TimelineActionRow: React.FC<TimelineActionRowProps> = ({
             {t("plan.stepsHeading")}:
           </h4>
           <ol className="mt-1.5 list-decimal list-inside text-sm space-y-1">
-            {(simpleMode ? act.steps.slice(0, 2) : act.steps).map((step, idx) => (
-              <li key={idx}>{step}</li>
+            {visibleSteps.map((step) => (
+              <li key={step}>{step}</li>
             ))}
           </ol>
         </div>
       </div>
 
-      {/* Right Margin Annotation: Big Monospace Impact Figure & Disclosure */}
-      <div
-        className={`lg:col-span-4 p-4 border-l-4 ${
-          severeMode
-            ? "bg-slate-950 border-yellow-400"
-            : darkMode
-              ? "bg-night border-teal-400"
-              : "bg-paper-warm border-verdigris"
-        }`}
-      >
+      <div className={`lg:col-span-4 p-4 border-l-4 ${themed(MARGIN_CALLOUT, theme)}`}>
         <div className="text-[11px] font-mono font-bold uppercase tracking-wider opacity-80">
           MEASURED MARGIN IMPACT
         </div>

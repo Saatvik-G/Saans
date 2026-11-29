@@ -20,6 +20,8 @@ from backend.app.errors import register_exception_handlers
 from backend.app.logging_config import configure_logging
 from backend.app.middleware import SecurityAndObservabilityMiddleware
 
+APP_VERSION = "1.0.0"
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -35,7 +37,7 @@ def _register_ops_probes(app: FastAPI, settings: Settings) -> None:
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> dict[str, str]:
-        return {"status": "ok", "service": "saans", "version": "1.0.0"}
+        return {"status": "ok", "service": "saans", "version": APP_VERSION}
 
     @app.get("/readyz", tags=["ops"])
     async def readyz() -> dict[str, object]:
@@ -50,7 +52,7 @@ def _register_ops_probes(app: FastAPI, settings: Settings) -> None:
 
 def _mount_frontend_spa(app: FastAPI) -> None:
     """Mount compiled React static assets and SPA catch-all route if dist folder exists."""
-    dist_dir = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    dist_dir = (Path(__file__).resolve().parents[2] / "frontend" / "dist").resolve()
     if not dist_dir.is_dir():
         return
     assets_dir = dist_dir / "assets"
@@ -62,7 +64,7 @@ def _mount_frontend_spa(app: FastAPI) -> None:
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "API endpoint not found"})
         candidate = (dist_dir / full_path).resolve()
-        if full_path and candidate.is_file() and str(candidate).startswith(str(dist_dir.resolve())):
+        if full_path and candidate.is_file() and candidate.is_relative_to(dist_dir):
             return FileResponse(str(candidate))
         index_file = dist_dir / "index.html"
         if index_file.is_file():
@@ -70,22 +72,8 @@ def _mount_frontend_spa(app: FastAPI) -> None:
         return JSONResponse(status_code=404, content={"detail": "Frontend build not found"})
 
 
-def create_app() -> FastAPI:
-    """Create and configure the FastAPI application instance."""
-    settings = get_settings()
-    is_dev = settings.app_env in ("development", "test")
-
-    app = FastAPI(
-        title="Saans API — Breathe Smarter Through Smog Season",
-        version="1.0.0",
-        description="Citizen Air-Quality Field Almanac & Deterministic Impact Engine.",
-        docs_url="/docs" if is_dev else None,
-        redoc_url="/redoc" if is_dev else None,
-        openapi_url="/openapi.json" if is_dev else None,
-        lifespan=lifespan,
-    )
-
-    register_exception_handlers(app)
+def _configure_middleware(app: FastAPI, settings: Settings) -> None:
+    """Register CORS, GZip compression, and security/rate-limiting middleware."""
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -107,6 +95,23 @@ def create_app() -> FastAPI:
         max_request_bytes=settings.max_request_bytes,
     )
 
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    settings = get_settings()
+    is_dev = settings.app_env in ("development", "test")
+
+    app = FastAPI(
+        title="Saans API — Breathe Smarter Through Smog Season",
+        version=APP_VERSION,
+        description="Citizen Air-Quality Field Almanac & Deterministic Impact Engine.",
+        docs_url="/docs" if is_dev else None,
+        redoc_url="/redoc" if is_dev else None,
+        openapi_url="/openapi.json" if is_dev else None,
+        lifespan=lifespan,
+    )
+    register_exception_handlers(app)
+    _configure_middleware(app, settings)
     app.include_router(v1_router)
     _register_ops_probes(app, settings)
     _mount_frontend_spa(app)

@@ -6,68 +6,64 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+_FORBIDDEN_CITY_CHARS = ("<", ">", "{", "}")
+
+
+def _validate_safe_city_name(value: str) -> str:
+    """Strip whitespace and reject HTML/template injection characters in city names."""
+    cleaned = value.strip()
+    if not cleaned or any(ch in cleaned for ch in _FORBIDDEN_CITY_CHARS):
+        raise ValueError("Invalid characters in city name")
+    return cleaned
+
 
 class AQICategory(StrEnum):
     """Plain-language AQI category (India NAQI / Universal)."""
 
-    GOOD = "Good"
-    SATISFACTORY = "Satisfactory"
-    MODERATE = "Moderate"
-    POOR = "Poor"
-    VERY_POOR = "Very Poor"
-    SEVERE = "Severe"
+    GOOD, SATISFACTORY, MODERATE = "Good", "Satisfactory", "Moderate"
+    POOR, VERY_POOR, SEVERE = "Poor", "Very Poor", "Severe"
 
 
 class CommuteMode(StrEnum):
     """Coarse primary commute modes."""
 
-    WALK = "walk"
-    TWO_WHEELER = "two_wheeler"
-    BUS = "bus"
-    METRO = "metro"
-    CAR = "car"
+    WALK, TWO_WHEELER, BUS, METRO, CAR = "walk", "two_wheeler", "bus", "metro", "car"
 
 
 class CookingFuel(StrEnum):
     """Household cooking fuel types."""
 
-    LPG = "lpg"
-    INDUCTION = "induction"
-    BIOMASS = "biomass"
+    LPG, INDUCTION, BIOMASS = "lpg", "induction", "biomass"
 
 
 class BudgetBand(StrEnum):
     """Coarse household budget tier for air quality interventions."""
 
-    ZERO = "zero"  # ₹0
-    LOW = "low"  # ₹100–₹2,500
-    MODERATE = "moderate"  # ₹2,500+
+    ZERO, LOW, MODERATE = "zero", "low", "moderate"
 
 
 class EffortLevel(StrEnum):
     """Effort level for a recommended action."""
 
-    LOW = "low"
-    MED = "med"
-    HIGH = "high"
+    LOW, MED, HIGH = "low", "med", "high"
 
 
 class ConfidenceLevel(StrEnum):
     """Confidence rating for deterministic impact calculations."""
 
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
+    HIGH, MEDIUM, LOW = "high", "medium", "low"
 
 
 class TimeOfDaySlot(StrEnum):
     """Daily plan sections."""
 
-    MORNING = "morning"
-    COMMUTE = "commute"
-    DAYTIME = "daytime"
-    EVENING = "evening"
-    NIGHT = "night"
+    MORNING, COMMUTE, DAYTIME, EVENING, NIGHT = (
+        "morning",
+        "commute",
+        "daytime",
+        "evening",
+        "night",
+    )
 
 
 class ActionCategory(StrEnum):
@@ -81,26 +77,21 @@ class ActionCategory(StrEnum):
 class SupportedLanguage(StrEnum):
     """Supported application locales."""
 
-    EN = "en"
-    HI = "hi"
+    EN, HI = "en", "hi"
 
 
 class CoarseLocation(BaseModel):
     """Privacy-preserving rounded location (max 2 decimal places ~= 1.1 km)."""
 
     model_config = ConfigDict(extra="forbid")
-
-    city: str = Field(min_length=2, max_length=80, description="City or locality display name")
-    lat: float = Field(ge=-90.0, le=90.0, description="Latitude rounded to 2 decimal places")
-    lon: float = Field(ge=-180.0, le=180.0, description="Longitude rounded to 2 decimal places")
+    city: str = Field(min_length=2, max_length=80)
+    lat: float = Field(ge=-90.0, le=90.0)
+    lon: float = Field(ge=-180.0, le=180.0)
 
     @field_validator("city")
     @classmethod
     def sanitize_city(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned or any(ch in cleaned for ch in ("<", ">", "{", "}")):
-            raise ValueError("Invalid characters in city name")
-        return cleaned
+        return _validate_safe_city_name(value)
 
     @field_validator("lat", "lon")
     @classmethod
@@ -112,15 +103,11 @@ class HouseholdProfile(BaseModel):
     """Coarse, privacy-safe household profile (no PII or named medical diagnoses)."""
 
     model_config = ConfigDict(extra="forbid")
-
     city: str = Field(default="Delhi", min_length=2, max_length=80)
     household_size: int = Field(default=4, ge=1, le=25)
     has_children_under_5: bool = False
     has_elderly: bool = False
-    has_sensitive_member: bool = Field(
-        default=False,
-        description="Coarse sensitive group flag (asthma/respiratory/heart vulnerability)",
-    )
+    has_sensitive_member: bool = False
     commute_mode: CommuteMode = CommuteMode.TWO_WHEELER
     daily_commute_km: float = Field(default=16.0, ge=0.0, le=200.0)
     has_purifier: bool = False
@@ -133,18 +120,14 @@ class HouseholdProfile(BaseModel):
     @field_validator("city")
     @classmethod
     def validate_city_str(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned or any(ch in cleaned for ch in ("<", ">", "{", "}")):
-            raise ValueError("Invalid city name")
-        return cleaned
+        return _validate_safe_city_name(value)
 
 
 class HourlyForecastPoint(BaseModel):
     """Single hour air quality forecast entry."""
 
     model_config = ConfigDict(extra="forbid")
-
-    hour_label: str = Field(min_length=1, max_length=16, description="e.g. '08:00' or '14:00'")
+    hour_label: str = Field(min_length=1, max_length=16)
     hour_index: int = Field(ge=0, le=23)
     aqi: int = Field(ge=0, le=1000)
     pm25_ugm3: float = Field(ge=0.0, le=2000.0)
@@ -156,7 +139,6 @@ class TimeWindowRecommendation(BaseModel):
     """Recommended best or worst outdoor window."""
 
     model_config = ConfigDict(extra="forbid")
-
     start_hour: str
     end_hour: str
     average_aqi: int = Field(ge=0, le=1000)
@@ -168,14 +150,11 @@ class AirQualitySnapshot(BaseModel):
     """Normalized live air quality snapshot and 24-hour forecast."""
 
     model_config = ConfigDict(extra="forbid")
-
     location: CoarseLocation
     aqi: int = Field(ge=0, le=1000)
-    index_type: str = Field(default="IND_NAQI", description="IND_NAQI or UNIVERSAL_AQI")
+    index_type: str = Field(default="IND_NAQI")
     category: AQICategory
-    severity_icon: str = Field(
-        description="Accessible icon identifier paired with text and color (check/shield/warning/alert)"
-    )
+    severity_icon: str
     dominant_pollutant: str = Field(default="pm25")
     pm25_ugm3: float = Field(ge=0.0, le=2000.0)
     pm10_ugm3: float = Field(ge=0.0, le=3000.0)
@@ -192,7 +171,6 @@ class ImpactMetric(BaseModel):
     """Deterministic, auditable impact calculation attached to an action or summary."""
 
     model_config = ConfigDict(extra="forbid")
-
     metric_id: str
     label: str
     reduction_pct: float = Field(ge=0.0, le=100.0)
@@ -211,7 +189,6 @@ class TransportEmissionImpact(BaseModel):
     """Weekly emission savings from shifting commute modes."""
 
     model_config = ConfigDict(extra="forbid")
-
     from_mode: CommuteMode
     to_mode: CommuteMode
     weekly_distance_km: float = Field(ge=0.0)
@@ -227,7 +204,6 @@ class CigaretteEquivalentHeuristic(BaseModel):
     """Explicitly labeled Berkeley Earth communication heuristic."""
 
     model_config = ConfigDict(extra="forbid")
-
     baseline_cigarettes_per_day: float = Field(ge=0.0)
     post_plan_cigarettes_per_day: float = Field(ge=0.0)
     cigarettes_avoided_per_day: float = Field(ge=0.0)
@@ -240,7 +216,6 @@ class ImpactSummary(BaseModel):
     """Complete deterministic output computed by Impact Engine."""
 
     model_config = ConfigDict(extra="forbid")
-
     constants_version: str
     baseline_pm25_exposure_ugm3: float = Field(ge=0.0)
     post_plan_pm25_exposure_ugm3: float = Field(ge=0.0)
@@ -260,7 +235,6 @@ class PlanActionItem(BaseModel):
     """Single actionable card within the personalized daily plan."""
 
     model_config = ConfigDict(extra="forbid")
-
     action_id: str
     title: str
     why: str

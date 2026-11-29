@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   deleteProfileApi,
@@ -18,6 +18,9 @@ import type {
   PersonalizedPlanResponse,
   SupportedLanguage,
 } from "../types/api";
+
+const PROFILE_TOAST_MS = 5000;
+const DELETE_TOAST_MS = 6000;
 
 export const DEFAULT_LOCATION: CoarseLocation = {
   city: "Delhi",
@@ -43,6 +46,7 @@ export const DEFAULT_PROFILE: HouseholdProfile = {
 
 export function useSaansAlmanac() {
   const { t, i18n } = useTranslation();
+  const initializedRef = useRef(false);
 
   const [language, setLanguage] = useState<SupportedLanguage>("en");
   const [darkMode, setDarkMode] = useState(false);
@@ -89,9 +93,10 @@ export function useSaansAlmanac() {
   );
 
   useEffect(() => {
-    void loadAllData(location, profile, language, householdsCount);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    void loadAllData(DEFAULT_LOCATION, DEFAULT_PROFILE, "en", 100);
+  }, [loadAllData]);
 
   const handleToggleLanguage = () => {
     const nextLang: SupportedLanguage = language === "en" ? "hi" : "en";
@@ -130,7 +135,7 @@ export function useSaansAlmanac() {
       setProfileSavedNote(
         `Saved (${saved.storage_backend}, 30-day TTL until ${saved.expires_at_iso.slice(0, 10)})`
       );
-      setTimeout(() => setProfileSavedNote(null), 5000);
+      setTimeout(() => setProfileSavedNote(null), PROFILE_TOAST_MS);
     } catch {
       setProfileSavedNote("Saved locally in browser.");
     }
@@ -155,7 +160,7 @@ export function useSaansAlmanac() {
     }
     setProfile(DEFAULT_PROFILE);
     setDataDeletedMessage(t("app.dataDeletedNotice"));
-    setTimeout(() => setDataDeletedMessage(null), 6000);
+    setTimeout(() => setDataDeletedMessage(null), DELETE_TOAST_MS);
   };
 
   return {
