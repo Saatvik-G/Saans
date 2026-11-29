@@ -93,3 +93,63 @@
    - Add `frontend/src/components/ErrorBoundary.tsx` wrapping the application.
    - Split oversized components into focused sub-components (`HeaderToolbar.tsx`, `ForecastDataTable.tsx`, `PlanImpactLedger.tsx`, `TimelineActionRow.tsx`, `ProfileFlagsFieldset.tsx`, `themeStyles.ts`), bringing every `.tsx` file under 150 lines.
 6. **Commit 6 — Repo Hygiene (`CONTRIBUTING.md`, `Makefile` `make help`, updated `docs/quality-report.md` & `README.md`)**.
+
+
+---
+
+## Session 2026-11-29 (14:37–14:55 IST) — Verification + frontend decomposition
+
+### Ground truth before changes
+`make` is not installed on this Windows host, so each Makefile target was run directly.
+
+| Gate | Command | Result |
+|---|---|---|
+| Ruff | `python -m ruff check backend tests evals` | `All checks passed!` |
+| Mypy strict | `python -m mypy backend tests evals` | `Success: no issues found in 37 source files` |
+| ESLint | `npm run lint` | **FAIL** at first: `useSaansAlmanac.ts 1:8 'React' is defined but never used` → fixed |
+| Prettier | `npm run format:check` | **FAIL** at first: 5 files unformatted → `prettier --write` |
+| tsc | `npm run typecheck` | clean |
+| Pytest | `python -m pytest` | `37 passed`, `TOTAL 1434 56 96%` |
+| Vitest + jest-axe | `npm test` | `Test Files 4 passed (4) / Tests 7 passed (7)` |
+| Evals | `python -m evals.run_evals` | `Eval Summary: 16/16 scenarios passed (100% required).` |
+| Build | `npm run build` | `index-Cl-RniJX.css 25.22 kB`, `index-CQnrUncW.js 69.23 kB`, `vendor 189.79 kB` |
+
+> Note: inside the agent sandbox, pytest/evals hang in `socket.accept` while asyncio builds its
+> Windows self-pipe (loopback socketpair blocked). This is an environment limitation, not a code
+> defect; both suites were run outside the sandbox and pass.
+
+Previously uncommitted work was committed as `28431bb` (backend) and `ebfad62` (frontend).
+
+### Refactor: frontend components > 150 lines
+Measured before: `HouseholdProfileForm 238`, `ForecastChart 225`, `LocationSelector 214`,
+`AirSnapshotCard 206`, `AskSaansChat 187`, `CommunityBriefView 169`. The severe/dark/light nested
+ternary was duplicated ~50 times across 15 components.
+
+- `utils/theme.ts`: `themed(variants, flags)` and the shared `PANEL_SURFACE`, `INPUT_SURFACE`,
+  `PRIMARY_FILL`, `SECONDARY_FILL` tokens replace the nested ternaries (the class strings are unchanged).
+- `ProfileFormFields.tsx`: generic `NumberField` (clamps values) and `SelectField<T>` (closed set).
+  This removes the `as CommuteMode/BudgetBand/CookingFuel` casts.
+- `hooks/useLocationSearch.ts`: search API and geolocation moved out of `LocationSelector`;
+  `CitySuggestionList.tsx` is now presentational only.
+- `hooks/useAskSaans.ts`: the SSE streaming lifecycle moved out of `AskSaansChat`; `ChatLog.tsx` renders
+  the transcript. The `as string[]` cast on i18n chips is replaced by a runtime `Array.isArray` guard.
+- `BreathingWindowStrip.tsx` (SVG, named geometry constants, `HourBar`, `CaptionText`) moved out
+  of `ForecastChart`.
+- `SnapshotMetricsGrid.tsx` and `HazeToggle.tsx` moved out of `AirSnapshotCard`.
+- `CommunityResolutionsList.tsx` and an `ImpactCounter` were extracted from `CommunityBriefView`.
+- Regression tests: `__tests__/refactor-units.test.tsx` (theme precedence, NumberField clamping,
+  SelectField closed set, geolocation granted→rounded / denied→status message).
+
+### Evidence after refactor
+```
+npm run typecheck   -> tsc --noEmit (no output, exit 0)
+npm run lint        -> eslint --max-warnings 0 (no output, exit 0)
+npm run format:check-> All matched files use Prettier code style!
+npm test            -> Test Files 5 passed (5) / Tests 11 passed (11)
+npm run build       -> dist/assets/index-Cl-RniJX.css 25.22 kB   (identical hash => identical CSS)
+                       dist/assets/index-d4z40xFr.js  68.41 kB   (was 69.23 kB)
+```
+Largest frontend source files now: `useSaansAlmanac.ts 186`, `apiClient.ts 178`,
+`BreathingWindowStrip.tsx 173` (3 small components + constants), `HouseholdProfileForm.tsx 167`
+(declarative field list), `CommunityBriefView.tsx 150`. No single React component function exceeds ~120 lines.
+Backend was not modified in this step; the pytest, eval and mypy results above still apply.

@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AirQualitySnapshot } from "../types/api";
 import { getAccessibleCategoryStyle } from "../utils/aqiStyles";
+import { PANEL_SURFACE, themed, type ThemeFlags, type ThemeVariants } from "../utils/theme";
 import { ForecastChart } from "./ForecastChart";
+import { HazeToggle } from "./HazeToggle";
+import { SnapshotMetricsGrid } from "./SnapshotMetricsGrid";
 
 interface AirSnapshotCardProps {
   snapshot: AirQualitySnapshot;
@@ -12,6 +15,12 @@ interface AirSnapshotCardProps {
   darkMode: boolean;
   severeMode: boolean;
 }
+
+const HERO_SURFACE: ThemeVariants = {
+  severe: "bg-slate-950 border-yellow-400 text-white",
+  dark: "bg-night border-night-border text-night-text",
+  light: "bg-paper-warm border-ink text-ink",
+};
 
 export const AirSnapshotCard: React.FC<AirSnapshotCardProps> = ({
   snapshot,
@@ -23,19 +32,15 @@ export const AirSnapshotCard: React.FC<AirSnapshotCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [hazeCleared, setHazeCleared] = useState(false);
+  const theme: ThemeFlags = { darkMode, severeMode };
   const badge = getAccessibleCategoryStyle(snapshot.category, severeMode);
+  const hazeClass = hazeCleared ? "smog-haze-cleared" : "smog-haze-active";
 
   return (
     <section
       id="section-snapshot"
       aria-labelledby="snapshot-heading"
-      className={`p-6 border-2 space-y-6 relative overflow-hidden ${
-        severeMode
-          ? "bg-slate-900 border-yellow-400 text-white"
-          : darkMode
-            ? "bg-night-surface border-night-border text-night-text"
-            : "bg-paper-card border-ink text-ink"
-      }`}
+      className={`p-6 border-2 space-y-6 relative overflow-hidden ${themed(PANEL_SURFACE, theme)}`}
     >
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 border-b pb-3 border-current/20">
         <div>
@@ -46,63 +51,18 @@ export const AirSnapshotCard: React.FC<AirSnapshotCardProps> = ({
             INDEX: {snapshot.index_type} • SOURCE: {snapshot.source_note}
           </p>
         </div>
-
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label={t("snapshot.hazeToggleLabel")}
-        >
-          <span className="text-xs font-mono font-bold uppercase mr-1">
-            {t("snapshot.hazeToggleLabel")}
-          </span>
-          <button
-            type="button"
-            onClick={() => setHazeCleared(false)}
-            aria-pressed={!hazeCleared}
-            data-testid="haze-baseline-btn"
-            className={`min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase border ${
-              !hazeCleared
-                ? severeMode
-                  ? "bg-yellow-400 text-slate-950 border-yellow-400"
-                  : darkMode
-                    ? "bg-teal-300 text-slate-950 border-teal-300"
-                    : "bg-ink text-paper border-ink"
-                : "border-current/40 hover:underline"
-            }`}
-          >
-            {t("snapshot.hazeBaselineBtn")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setHazeCleared(true)}
-            aria-pressed={hazeCleared}
-            data-testid="haze-cleared-btn"
-            className={`min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase border ${
-              hazeCleared
-                ? severeMode
-                  ? "bg-emerald-400 text-slate-950 border-emerald-400"
-                  : darkMode
-                    ? "bg-teal-300 text-slate-950 border-teal-300"
-                    : "bg-verdigris text-white border-verdigris"
-                : "border-current/40 hover:underline"
-            }`}
-          >
-            {t("snapshot.hazeClearedBtn", { pct: totalReductionPct })}
-          </button>
-        </div>
+        <HazeToggle
+          hazeCleared={hazeCleared}
+          totalReductionPct={totalReductionPct}
+          onChange={setHazeCleared}
+          darkMode={darkMode}
+          severeMode={severeMode}
+        />
       </div>
 
       <div
         data-testid="almanac-hero-panel"
-        className={`p-5 border-2 smog-haze-layer ${
-          hazeCleared ? "smog-haze-cleared" : "smog-haze-active"
-        } ${
-          severeMode
-            ? "bg-slate-950 border-yellow-400 text-white"
-            : darkMode
-              ? "bg-night border-night-border text-night-text"
-              : "bg-paper-warm border-ink text-ink"
-        }`}
+        className={`p-5 border-2 smog-haze-layer ${hazeClass} ${themed(HERO_SURFACE, theme)}`}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-start justify-between gap-3 border-b lg:border-b-0 lg:border-r pb-4 lg:pb-0 lg:pr-6 border-current/20">
@@ -147,52 +107,7 @@ export const AirSnapshotCard: React.FC<AirSnapshotCardProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0 border-2 border-current divide-y sm:divide-y-0 sm:divide-x divide-current/30">
-        <div className="p-4">
-          <div className="text-xs font-mono font-bold uppercase opacity-80">
-            {t("snapshot.pm25Label")}
-          </div>
-          <div className="mt-1 font-mono text-2xl font-extrabold" data-testid="pm25-value">
-            {snapshot.pm25_ugm3} <span className="text-xs font-normal">µg/m³</span>
-          </div>
-          <div className="mt-1 text-xs font-mono opacity-80">
-            {t("snapshot.dominantPollutant")}:{" "}
-            <strong className="uppercase">{snapshot.dominant_pollutant}</strong>
-          </div>
-        </div>
-
-        <div className="p-4">
-          <div className="text-xs font-mono font-bold uppercase opacity-80">
-            {t("snapshot.pm10Label")}
-          </div>
-          <div className="mt-1 font-mono text-2xl font-extrabold" data-testid="pm10-value">
-            {snapshot.pm10_ugm3} <span className="text-xs font-normal">µg/m³</span>
-          </div>
-          <div className="mt-1 text-xs font-mono opacity-80">WHO 24h PM2.5 target: 15 µg/m³</div>
-        </div>
-
-        <div data-testid="best-window-card" className="p-4">
-          <div className="text-xs font-mono font-bold uppercase">● {t("snapshot.bestWindow")}</div>
-          <div className="mt-1 font-mono text-xl font-extrabold">
-            {snapshot.best_window.start_hour} – {snapshot.best_window.end_hour}
-          </div>
-          <div className="mt-0.5 text-xs font-mono">
-            Avg PM2.5: {snapshot.best_window.average_pm25_ugm3} µg/m³ (AQI{" "}
-            {snapshot.best_window.average_aqi})
-          </div>
-        </div>
-
-        <div data-testid="worst-window-card" className="p-4">
-          <div className="text-xs font-mono font-bold uppercase">▲ {t("snapshot.worstWindow")}</div>
-          <div className="mt-1 font-mono text-xl font-extrabold">
-            {snapshot.worst_window.start_hour} – {snapshot.worst_window.end_hour}
-          </div>
-          <div className="mt-0.5 text-xs font-mono">
-            Avg PM2.5: {snapshot.worst_window.average_pm25_ugm3} µg/m³ (AQI{" "}
-            {snapshot.worst_window.average_aqi})
-          </div>
-        </div>
-      </div>
+      <SnapshotMetricsGrid snapshot={snapshot} />
 
       <ForecastChart
         hourlyForecast={snapshot.hourly_forecast}

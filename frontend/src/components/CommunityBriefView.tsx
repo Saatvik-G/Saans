@@ -1,6 +1,15 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CommunityBriefResponse } from "../types/api";
+import {
+  BUTTON_BASE,
+  PANEL_SURFACE,
+  PRIMARY_FILL,
+  SECONDARY_FILL,
+  themed,
+  type ThemeFlags,
+} from "../utils/theme";
+import { CommunityResolutionsList } from "./CommunityResolutionsList";
 import { ImpactExplanationDrawer } from "./ImpactExplanationModal";
 
 interface CommunityBriefViewProps {
@@ -11,6 +20,21 @@ interface CommunityBriefViewProps {
   severeMode: boolean;
 }
 
+const COPY_FEEDBACK_MS = 3000;
+
+const ImpactCounter: React.FC<{ label: string; value: string; testId: string }> = ({
+  label,
+  value,
+  testId,
+}) => (
+  <div className="p-3.5 border border-current/40">
+    <div className="text-xs font-mono font-bold uppercase opacity-80">{label}</div>
+    <div data-testid={testId} className="font-mono text-2xl font-extrabold">
+      {value}
+    </div>
+  </div>
+);
+
 export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
   brief,
   householdsCount,
@@ -19,13 +43,15 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
   severeMode,
 }) => {
   const { t } = useTranslation();
+  const theme: ThemeFlags = { darkMode, severeMode };
   const [copied, setCopied] = useState(false);
+  const totalPm25 = brief.weekly_pm25_avoided_g + brief.waste_burning_pm25_avoided_g;
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(brief.shareable_text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_MS);
     } catch {
       setCopied(true);
     }
@@ -35,13 +61,7 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
     <section
       id="section-community"
       aria-labelledby="community-heading"
-      className={`p-6 border-2 space-y-5 ${
-        severeMode
-          ? "bg-slate-900 border-yellow-400 text-white"
-          : darkMode
-            ? "bg-night-surface border-night-border text-night-text"
-            : "bg-paper-card border-ink text-ink"
-      }`}
+      className={`p-6 border-2 space-y-5 ${themed(PANEL_SURFACE, theme)}`}
     >
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b pb-3 border-current/20">
         <div>
@@ -50,33 +70,19 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
           </h2>
           <p className="text-xs mt-1 opacity-85">{t("community.subheading")}</p>
         </div>
-
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void handleCopy()}
             data-testid="copy-community-brief-btn"
-            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
-              severeMode
-                ? "border-yellow-400 bg-yellow-400 text-slate-950"
-                : darkMode
-                  ? "border-teal-400 bg-teal-400 text-slate-950"
-                  : "border-ink bg-ink text-paper"
-            }`}
+            className={`${BUTTON_BASE} px-4 py-2 border-2 ${themed(PRIMARY_FILL, theme)}`}
           >
             {copied ? t("community.copied") : t("community.copyBriefBtn")}
           </button>
-
           <button
             type="button"
             onClick={() => window.print()}
-            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border ${
-              severeMode
-                ? "border-slate-500 bg-slate-800 text-white"
-                : darkMode
-                  ? "border-night-border bg-night text-night-text"
-                  : "border-ink bg-paper text-ink"
-            }`}
+            className={`${BUTTON_BASE} px-4 py-2 border ${themed(SECONDARY_FILL, theme)}`}
           >
             {t("community.printBriefBtn")}
           </button>
@@ -114,25 +120,17 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
               className="w-full h-3 accent-verdigris cursor-pointer"
             />
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3.5 border border-current/40">
-              <div className="text-xs font-mono font-bold uppercase opacity-80">
-                {t("community.co2Saved")}
-              </div>
-              <div data-testid="community-co2-saved" className="font-mono text-2xl font-extrabold">
-                {brief.weekly_co2_avoided_kg} kg
-              </div>
-            </div>
-
-            <div className="p-3.5 border border-current/40">
-              <div className="text-xs font-mono font-bold uppercase opacity-80">
-                {t("community.pm25Saved")}
-              </div>
-              <div data-testid="community-pm25-saved" className="font-mono text-2xl font-extrabold">
-                {(brief.weekly_pm25_avoided_g + brief.waste_burning_pm25_avoided_g).toFixed(1)} g
-              </div>
-            </div>
+            <ImpactCounter
+              label={t("community.co2Saved")}
+              value={`${brief.weekly_co2_avoided_kg} kg`}
+              testId="community-co2-saved"
+            />
+            <ImpactCounter
+              label={t("community.pm25Saved")}
+              value={`${totalPm25.toFixed(1)} g`}
+              testId="community-pm25-saved"
+            />
           </div>
         </div>
 
@@ -146,24 +144,7 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
         />
       </div>
 
-      <ol className="divide-y divide-current/25 border-t border-current/30">
-        {brief.collective_actions.map((act) => (
-          <li key={act.order} className="py-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-            <div className="md:col-span-3 font-mono text-xs font-bold uppercase">
-              <div>RESOLUTION 0{act.order}</div>
-              <div className="opacity-75 mt-0.5">{act.target_group}</div>
-            </div>
-            <div className="md:col-span-6">
-              <h3 className="font-serif text-base font-bold">{act.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed">{act.description}</p>
-            </div>
-            <div className="md:col-span-3 text-xs font-mono border-l-2 border-current/40 pl-3">
-              <div className="font-bold uppercase">Field Check:</div>
-              <div className="mt-0.5">{act.verification_tip}</div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <CommunityResolutionsList actions={brief.collective_actions} />
     </section>
   );
 };

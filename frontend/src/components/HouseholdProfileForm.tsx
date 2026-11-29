@@ -1,7 +1,16 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { BudgetBand, CommuteMode, CookingFuel, HouseholdProfile } from "../types/api";
+import {
+  BUTTON_BASE,
+  INPUT_SURFACE,
+  PANEL_SURFACE,
+  themed,
+  type ThemeFlags,
+  type ThemeVariants,
+} from "../utils/theme";
 import { ProfileFlagsFieldset } from "./ProfileFlagsFieldset";
+import { NumberField, SelectField } from "./ProfileFormFields";
 
 interface HouseholdProfileFormProps {
   profile: HouseholdProfile;
@@ -13,6 +22,22 @@ interface HouseholdProfileFormProps {
   severeMode: boolean;
 }
 
+const COMMUTE_MODES: readonly CommuteMode[] = ["two_wheeler", "car", "bus", "metro", "walk"];
+const BUDGET_BANDS: readonly BudgetBand[] = ["zero", "low", "moderate"];
+const COOKING_FUELS: readonly CookingFuel[] = ["lpg", "induction", "biomass"];
+
+const SUBMIT_BUTTON: ThemeVariants = {
+  severe: "bg-yellow-400 text-slate-950 border-yellow-400 hover:bg-yellow-300",
+  dark: "bg-teal-400 text-slate-950 border-teal-400 hover:bg-teal-300",
+  light: "bg-ink text-paper border-ink hover:bg-ink-muted",
+};
+
+const SAVE_BUTTON: ThemeVariants = {
+  severe: "border-slate-500 bg-slate-800 text-white hover:bg-slate-700",
+  dark: "border-night-border bg-night text-night-text hover:bg-slate-800",
+  light: "border-ink bg-paper text-ink hover:bg-paper-warm",
+};
+
 export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
   profile,
   onChangeProfile,
@@ -23,29 +48,20 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
   severeMode,
 }) => {
   const { t } = useTranslation();
+  const theme: ThemeFlags = { darkMode, severeMode };
 
   const updateField = <K extends keyof HouseholdProfile>(key: K, value: HouseholdProfile[K]) => {
     onChangeProfile({ ...profile, [key]: value });
   };
 
-  const inputClass = `w-full min-h-[44px] px-3 py-2 border text-sm font-mono ${
-    severeMode
-      ? "bg-slate-950 border-slate-500 text-white"
-      : darkMode
-        ? "bg-night border-night-border text-night-text"
-        : "bg-paper border-ink text-ink"
-  }`;
+  const inputClass = `w-full min-h-[44px] px-3 py-2 border text-sm font-mono ${themed(INPUT_SURFACE, theme)}`;
+  const toOptions = <T extends string>(values: readonly T[], prefix: string) =>
+    values.map((value) => ({ value, label: t(`${prefix}.${value}`) }));
 
   return (
     <section
       aria-labelledby="profile-form-heading"
-      className={`p-6 border-2 ${
-        severeMode
-          ? "bg-slate-900 border-yellow-400 text-white"
-          : darkMode
-            ? "bg-night-surface border-night-border text-night-text"
-            : "bg-paper-card border-ink text-ink"
-      }`}
+      className={`p-6 border-2 ${themed(PANEL_SURFACE, theme)}`}
     >
       <div className="border-b pb-3 border-current/20">
         <h2 id="profile-form-heading" className="font-serif text-lg md:text-xl font-bold">
@@ -62,134 +78,61 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
         className="mt-4 space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
-            <label
-              htmlFor="input-household-size"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.householdSize")}
-            </label>
-            <input
-              id="input-household-size"
-              type="number"
-              min={1}
-              max={25}
-              value={profile.household_size}
-              onChange={(e) =>
-                updateField(
-                  "household_size",
-                  Math.max(1, Math.min(25, Number(e.target.value) || 1))
-                )
-              }
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="select-commute-mode"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.commuteMode")}
-            </label>
-            <select
-              id="select-commute-mode"
-              value={profile.commute_mode}
-              onChange={(e) => updateField("commute_mode", e.target.value as CommuteMode)}
-              className={inputClass}
-            >
-              <option value="two_wheeler">{t("profile.modes.two_wheeler")}</option>
-              <option value="car">{t("profile.modes.car")}</option>
-              <option value="bus">{t("profile.modes.bus")}</option>
-              <option value="metro">{t("profile.modes.metro")}</option>
-              <option value="walk">{t("profile.modes.walk")}</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="input-room-area"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.roomArea")}
-            </label>
-            <input
-              id="input-room-area"
-              type="number"
-              min={50}
-              max={2000}
-              step={10}
-              value={profile.room_area_sqft}
-              onChange={(e) =>
-                updateField(
-                  "room_area_sqft",
-                  Math.max(50, Math.min(2000, Number(e.target.value) || 150))
-                )
-              }
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="select-budget-band"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.budgetBand")}
-            </label>
-            <select
-              id="select-budget-band"
-              value={profile.budget_band}
-              onChange={(e) => updateField("budget_band", e.target.value as BudgetBand)}
-              className={inputClass}
-            >
-              <option value="zero">{t("profile.budgets.zero")}</option>
-              <option value="low">{t("profile.budgets.low")}</option>
-              <option value="moderate">{t("profile.budgets.moderate")}</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="select-cooking-fuel"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.cookingFuel")}
-            </label>
-            <select
-              id="select-cooking-fuel"
-              value={profile.cooking_fuel}
-              onChange={(e) => updateField("cooking_fuel", e.target.value as CookingFuel)}
-              className={inputClass}
-            >
-              <option value="lpg">{t("profile.fuels.lpg")}</option>
-              <option value="induction">{t("profile.fuels.induction")}</option>
-              <option value="biomass">{t("profile.fuels.biomass")}</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="input-commute-km"
-              className="block text-xs font-mono uppercase font-bold mb-1"
-            >
-              {t("profile.commuteKm")}
-            </label>
-            <input
-              id="input-commute-km"
-              type="number"
-              min={0}
-              max={200}
-              value={profile.daily_commute_km}
-              onChange={(e) =>
-                updateField(
-                  "daily_commute_km",
-                  Math.max(0, Math.min(200, Number(e.target.value) || 0))
-                )
-              }
-              className={inputClass}
-            />
-          </div>
+          <NumberField
+            id="input-household-size"
+            label={t("profile.householdSize")}
+            value={profile.household_size}
+            min={1}
+            max={25}
+            fallback={1}
+            inputClass={inputClass}
+            onChange={(v) => updateField("household_size", v)}
+          />
+          <SelectField
+            id="select-commute-mode"
+            label={t("profile.commuteMode")}
+            value={profile.commute_mode}
+            options={toOptions(COMMUTE_MODES, "profile.modes")}
+            inputClass={inputClass}
+            onChange={(v) => updateField("commute_mode", v)}
+          />
+          <NumberField
+            id="input-room-area"
+            label={t("profile.roomArea")}
+            value={profile.room_area_sqft}
+            min={50}
+            max={2000}
+            step={10}
+            fallback={150}
+            inputClass={inputClass}
+            onChange={(v) => updateField("room_area_sqft", v)}
+          />
+          <SelectField
+            id="select-budget-band"
+            label={t("profile.budgetBand")}
+            value={profile.budget_band}
+            options={toOptions(BUDGET_BANDS, "profile.budgets")}
+            inputClass={inputClass}
+            onChange={(v) => updateField("budget_band", v)}
+          />
+          <SelectField
+            id="select-cooking-fuel"
+            label={t("profile.cookingFuel")}
+            value={profile.cooking_fuel}
+            options={toOptions(COOKING_FUELS, "profile.fuels")}
+            inputClass={inputClass}
+            onChange={(v) => updateField("cooking_fuel", v)}
+          />
+          <NumberField
+            id="input-commute-km"
+            label={t("profile.commuteKm")}
+            value={profile.daily_commute_km}
+            min={0}
+            max={200}
+            fallback={0}
+            inputClass={inputClass}
+            onChange={(v) => updateField("daily_commute_km", v)}
+          />
         </div>
 
         <ProfileFlagsFieldset
@@ -201,31 +144,17 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           <button
             type="submit"
             data-testid="recalculate-plan-btn"
-            className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
-              severeMode
-                ? "bg-yellow-400 text-slate-950 border-yellow-400 hover:bg-yellow-300"
-                : darkMode
-                  ? "bg-teal-400 text-slate-950 border-teal-400 hover:bg-teal-300"
-                  : "bg-ink text-paper border-ink hover:bg-ink-muted"
-            }`}
+            className={`${BUTTON_BASE} px-5 py-2.5 border-2 ${themed(SUBMIT_BUTTON, theme)}`}
           >
             {t("profile.updatePlanBtn")}
           </button>
-
           <button
             type="button"
             onClick={onSaveProfile}
-            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border ${
-              severeMode
-                ? "border-slate-500 bg-slate-800 text-white hover:bg-slate-700"
-                : darkMode
-                  ? "border-night-border bg-night text-night-text hover:bg-slate-800"
-                  : "border-ink bg-paper text-ink hover:bg-paper-warm"
-            }`}
+            className={`${BUTTON_BASE} px-4 py-2.5 border ${themed(SAVE_BUTTON, theme)}`}
           >
             {t("profile.saveProfileBtn")}
           </button>
-
           {profileSavedNote && (
             <span role="status" className="text-xs font-mono font-bold">
               {profileSavedNote}

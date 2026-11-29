@@ -1,7 +1,16 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { streamChatApi } from "../services/apiClient";
+import { useAskSaans } from "../hooks/useAskSaans";
 import type { CoarseLocation, HouseholdProfile, SupportedLanguage } from "../types/api";
+import {
+  INPUT_SURFACE,
+  PANEL_SURFACE,
+  PRIMARY_FILL,
+  themed,
+  type ThemeFlags,
+  type ThemeVariants,
+} from "../utils/theme";
+import { ChatLog } from "./ChatLog";
 
 interface AskSaansChatProps {
   location: CoarseLocation;
@@ -11,11 +20,11 @@ interface AskSaansChatProps {
   severeMode: boolean;
 }
 
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-}
+const CHIP: ThemeVariants = {
+  severe: "border-slate-600 bg-slate-800 text-yellow-300",
+  dark: "border-night-border bg-night text-teal-300",
+  light: "border-ink/60 bg-paper text-ink",
+};
 
 export const AskSaansChat: React.FC<AskSaansChatProps> = ({
   location,
@@ -25,51 +34,24 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
   severeMode,
 }) => {
   const { t } = useTranslation();
+  const theme: ThemeFlags = { darkMode, severeMode };
   const [question, setQuestion] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [streaming, setStreaming] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { messages, streaming, errorMsg, ask } = useAskSaans(location, profile, language);
 
-  const suggestedChips = t("chat.suggestedChips", { returnObjects: true }) as string[];
+  const chipsValue: unknown = t("chat.suggestedChips", { returnObjects: true });
+  const suggestedChips = Array.isArray(chipsValue) ? chipsValue.map(String) : [];
 
-  const submitQuestion = async (qText: string) => {
-    const trimmed = qText.trim();
-    if (!trimmed || streaming) return;
-    setErrorMsg(null);
-    const userMsgId = `u-${Date.now()}`;
-    const assistantMsgId = `a-${Date.now()}`;
-    setMessages((prev) => [
-      ...prev,
-      { id: userMsgId, role: "user", text: trimmed },
-      { id: assistantMsgId, role: "assistant", text: "" },
-    ]);
+  const submit = (text: string) => {
+    if (!text.trim() || streaming) return;
     setQuestion("");
-    setStreaming(true);
-
-    try {
-      await streamChatApi(trimmed, location, profile, language, (chunk) => {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === assistantMsgId ? { ...m, text: m.text + chunk } : m))
-        );
-      });
-    } catch {
-      setErrorMsg("Unable to stream response right now. Please try again.");
-    } finally {
-      setStreaming(false);
-    }
+    void ask(text);
   };
 
   return (
     <section
       id="section-chat"
       aria-labelledby="chat-heading"
-      className={`p-6 border-2 space-y-4 ${
-        severeMode
-          ? "bg-slate-900 border-yellow-400 text-white"
-          : darkMode
-            ? "bg-night-surface border-night-border text-night-text"
-            : "bg-paper-card border-ink text-ink"
-      }`}
+      className={`p-6 border-2 space-y-4 ${themed(PANEL_SURFACE, theme)}`}
     >
       <div className="border-b pb-3 border-current/20">
         <h2 id="chat-heading" className="font-serif text-xl md:text-2xl font-bold">
@@ -79,60 +61,26 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
       </div>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested questions">
-        {Array.isArray(suggestedChips) &&
-          suggestedChips.map((chip, idx) => (
-            <button
-              key={idx}
-              type="button"
-              disabled={streaming}
-              onClick={() => void submitQuestion(chip)}
-              data-testid={`chat-chip-${idx}`}
-              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold border text-left ${
-                severeMode
-                  ? "border-slate-600 bg-slate-800 text-yellow-300"
-                  : darkMode
-                    ? "border-night-border bg-night text-teal-300"
-                    : "border-ink/60 bg-paper text-ink"
-              }`}
-            >
-              [Q{idx + 1}] {chip}
-            </button>
-          ))}
+        {suggestedChips.map((chip, idx) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={streaming}
+            onClick={() => submit(chip)}
+            data-testid={`chat-chip-${idx}`}
+            className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold border text-left ${themed(CHIP, theme)}`}
+          >
+            [Q{idx + 1}] {chip}
+          </button>
+        ))}
       </div>
 
-      <div
-        role="log"
-        aria-live="polite"
-        aria-label="Ask Saans conversation"
-        data-testid="chat-messages-log"
-        className={`p-4 border min-h-[120px] space-y-3 ${
-          severeMode
-            ? "bg-slate-950 border-slate-700"
-            : darkMode
-              ? "bg-night border-night-border"
-              : "bg-paper border-ink/40"
-        }`}
-      >
-        {messages.length === 0 ? (
-          <p className="text-xs font-mono opacity-80">
-            Select a prompt above or write a question below to consult the field desk for{" "}
-            {location.city}.
-          </p>
-        ) : (
-          messages.map((m) => (
-            <div
-              key={m.id}
-              data-testid={`chat-msg-${m.role}`}
-              className="p-3.5 text-sm border-l-4 border-current"
-            >
-              <div className="text-[11px] font-mono font-bold uppercase opacity-75 mb-1">
-                {m.role === "user" ? "HOUSEHOLD INQUIRY" : "SAANS FIELD DESK"}
-              </div>
-              <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
-            </div>
-          ))
-        )}
-      </div>
+      <ChatLog
+        messages={messages}
+        city={location.city}
+        darkMode={darkMode}
+        severeMode={severeMode}
+      />
 
       {errorMsg && (
         <p role="alert" className="text-xs font-mono font-bold text-rose-700">
@@ -143,7 +91,7 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void submitQuestion(question);
+          submit(question);
         }}
         className="flex flex-col sm:flex-row gap-2.5"
       >
@@ -158,26 +106,14 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={t("chat.inputPlaceholder")}
-            className={`w-full min-h-[44px] px-4 py-2.5 border text-sm ${
-              severeMode
-                ? "bg-slate-950 border-slate-500 text-white"
-                : darkMode
-                  ? "bg-night border-night-border text-night-text"
-                  : "bg-paper border-ink text-ink"
-            }`}
+            className={`w-full min-h-[44px] px-4 py-2.5 border text-sm ${themed(INPUT_SURFACE, theme)}`}
           />
         </div>
         <button
           type="submit"
           disabled={streaming || !question.trim()}
           data-testid="chat-submit-btn"
-          className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 disabled:opacity-50 ${
-            severeMode
-              ? "bg-yellow-400 text-slate-950 border-yellow-400"
-              : darkMode
-                ? "bg-teal-400 text-slate-950 border-teal-400"
-                : "bg-ink text-paper border-ink"
-          }`}
+          className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 disabled:opacity-50 ${themed(PRIMARY_FILL, theme)}`}
         >
           {streaming ? t("chat.sending") : t("chat.sendBtn")}
         </button>

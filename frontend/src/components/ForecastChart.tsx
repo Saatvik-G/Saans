@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HourlyForecastPoint, TimeWindowRecommendation } from "../types/api";
+import { themed, type ThemeFlags, type ThemeVariants } from "../utils/theme";
+import { BreathingWindowStrip } from "./BreathingWindowStrip";
 import { ForecastDataTable } from "./ForecastDataTable";
 
 interface ForecastChartProps {
@@ -11,20 +13,17 @@ interface ForecastChartProps {
   severeMode: boolean;
 }
 
-function getBarColor(
-  isBest: boolean,
-  isWorst: boolean,
-  darkMode: boolean,
-  severeMode: boolean
-): string {
-  if (severeMode) {
-    return isBest ? "#34D399" : isWorst ? "#FB7185" : "#FACC15";
-  }
-  if (darkMode) {
-    return isBest ? "#2DD4BF" : isWorst ? "#FB7185" : "#94A3B8";
-  }
-  return isBest ? "#1B5E4B" : isWorst ? "#881337" : "#5E645F";
-}
+const TOGGLE_BUTTON: ThemeVariants = {
+  severe: "border-yellow-400 bg-slate-800 text-yellow-300 hover:bg-slate-700",
+  dark: "border-night-border bg-night text-night-text hover:bg-slate-800",
+  light: "border-ink bg-paper text-ink hover:bg-paper-warm",
+};
+
+const CHART_FRAME: ThemeVariants = {
+  severe: "bg-slate-950 border-yellow-400",
+  dark: "bg-night border-night-border",
+  light: "bg-paper border-ink",
+};
 
 export const ForecastChart: React.FC<ForecastChartProps> = ({
   hourlyForecast,
@@ -35,14 +34,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
 }) => {
   const { t } = useTranslation();
   const [showTable, setShowTable] = useState(false);
-
-  const maxPm25 = Math.max(...hourlyForecast.map((h) => h.pm25_ugm3), 100);
-  const svgWidth = 720;
-  const svgHeight = 175;
-  const plotBottom = 135;
-  const plotTop = 22;
-  const plotHeight = plotBottom - plotTop;
-  const colWidth = svgWidth / 24;
+  const theme: ThemeFlags = { darkMode, severeMode };
 
   return (
     <div className="pt-3 border-t border-current/20">
@@ -61,164 +53,33 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
           onClick={() => setShowTable((prev) => !prev)}
           aria-expanded={showTable}
           data-testid="toggle-forecast-table-btn"
-          className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
-            severeMode
-              ? "border-yellow-400 bg-slate-800 text-yellow-300 hover:bg-slate-700"
-              : darkMode
-                ? "border-night-border bg-night text-night-text hover:bg-slate-800"
-                : "border-ink bg-paper text-ink hover:bg-paper-warm"
-          }`}
+          className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 ${themed(TOGGLE_BUTTON, theme)}`}
         >
           {showTable ? t("snapshot.hideDataTable") : t("snapshot.showDataTable")}
         </button>
       </div>
 
-      {!showTable ? (
-        <div
-          className={`p-3 border ${
-            severeMode
-              ? "bg-slate-950 border-yellow-400"
-              : darkMode
-                ? "bg-night border-night-border"
-                : "bg-paper border-ink"
-          }`}
-        >
-          <svg
-            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            role="img"
-            aria-labelledby="svg-strip-title svg-strip-desc"
-            data-testid="svg-breathing-window-strip"
-            className="w-full h-auto overflow-visible"
-          >
-            <title id="svg-strip-title">{t("snapshot.forecastHeading")}</title>
-            <desc id="svg-strip-desc">
-              {`24-hour diurnal PM2.5 strip. Lowest PM2.5 breathing window is ${bestWindow.start_hour} to ${bestWindow.end_hour} averaging ${bestWindow.average_pm25_ugm3} micrograms per cubic meter. Highest smog inversion window is ${worstWindow.start_hour} to ${worstWindow.end_hour} averaging ${worstWindow.average_pm25_ugm3} micrograms per cubic meter.`}
-            </desc>
-            <defs>
-              <pattern
-                id="inversion-hatch"
-                width="6"
-                height="6"
-                patternTransform="rotate(45 0 0)"
-                patternUnits="userSpaceOnUse"
-              >
-                <line
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="6"
-                  stroke={severeMode ? "#F87171" : "#881337"}
-                  strokeWidth="2.5"
-                />
-              </pattern>
-            </defs>
-            <line
-              x1="0"
-              y1={plotTop}
-              x2={svgWidth}
-              y2={plotTop}
-              stroke="currentColor"
-              strokeOpacity="0.2"
-              strokeDasharray="3 3"
-            />
-            <line
-              x1="0"
-              y1={plotBottom}
-              x2={svgWidth}
-              y2={plotBottom}
-              stroke="currentColor"
-              strokeOpacity="0.5"
-            />
-            {hourlyForecast.map((pt) => {
-              const x = pt.hour_index * colWidth + 3;
-              const barW = colWidth - 6;
-              const barH = Math.round(
-                Math.min(1, Math.max(0.1, pt.pm25_ugm3 / maxPm25)) * plotHeight
-              );
-              const y = plotBottom - barH;
-              const isBest = pt.hour_index >= 13 && pt.hour_index <= 15;
-              const isWorst = pt.hour_index >= 6 && pt.hour_index <= 9;
-              const fill = getBarColor(isBest, isWorst, darkMode, severeMode);
-
-              return (
-                <g key={pt.hour_index}>
-                  <title>{`${pt.hour_label}: PM2.5 ${pt.pm25_ugm3} µg/m³ (AQI ${pt.aqi} - ${pt.category})`}</title>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={barW}
-                    height={barH}
-                    fill={fill}
-                    stroke="currentColor"
-                    strokeWidth={isBest || isWorst ? "1.5" : "0.5"}
-                  />
-                  {isWorst && !severeMode && (
-                    <rect
-                      x={x}
-                      y={y}
-                      width={barW}
-                      height={barH}
-                      fill="url(#inversion-hatch)"
-                      opacity="0.35"
-                    />
-                  )}
-                  {isBest && <circle cx={x + barW / 2} cy={y - 7} r="3.5" fill={fill} />}
-                  {isWorst && (
-                    <polygon
-                      points={`${x + barW / 2},${y - 11} ${x + barW / 2 - 4},${y - 4} ${x + barW / 2 + 4},${y - 4}`}
-                      fill={fill}
-                    />
-                  )}
-                  {pt.hour_index % 2 === 0 && (
-                    <text
-                      x={x + barW / 2}
-                      y={plotBottom + 16}
-                      textAnchor="middle"
-                      fill="currentColor"
-                      fontSize="10"
-                      fontFamily="monospace"
-                    >
-                      {pt.hour_label.slice(0, 2)}h
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            <text
-              x={8 * colWidth}
-              y={svgHeight - 4}
-              textAnchor="middle"
-              fill="currentColor"
-              fontSize="10"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              [▲ 06:00–10:00 INVERSION TRAP]
-            </text>
-            <text
-              x={14.5 * colWidth}
-              y={svgHeight - 4}
-              textAnchor="middle"
-              fill="currentColor"
-              fontSize="10"
-              fontFamily="monospace"
-              fontWeight="bold"
-            >
-              [● 13:00–16:00 BREATHING WINDOW]
-            </text>
-          </svg>
-
-          <div className="mt-2 pt-2 border-t border-current/15 flex flex-wrap gap-4 text-xs font-mono">
-            <span>● Circle Marker = Safest Breathing Window (13:00–16:00)</span>
-            <span>▲ Triangle + Hatch = Morning Inversion Peak (06:00–10:00)</span>
-          </div>
-        </div>
-      ) : (
+      {showTable ? (
         <ForecastDataTable
           hourlyForecast={hourlyForecast}
           darkMode={darkMode}
           severeMode={severeMode}
         />
+      ) : (
+        <div className={`p-3 border ${themed(CHART_FRAME, theme)}`}>
+          <BreathingWindowStrip
+            title={t("snapshot.forecastHeading")}
+            hourlyForecast={hourlyForecast}
+            bestWindow={bestWindow}
+            worstWindow={worstWindow}
+            darkMode={darkMode}
+            severeMode={severeMode}
+          />
+          <div className="mt-2 pt-2 border-t border-current/15 flex flex-wrap gap-4 text-xs font-mono">
+            <span>● Circle Marker = Safest Breathing Window (13:00–16:00)</span>
+            <span>▲ Triangle + Hatch = Morning Inversion Peak (06:00–10:00)</span>
+          </div>
+        </div>
       )}
     </div>
   );
