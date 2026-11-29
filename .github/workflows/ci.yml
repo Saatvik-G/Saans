@@ -66,5 +66,5 @@ jobs:
 
       - name: Dependency Vulnerability Audit (pip-audit & npm audit)
         run: |
-          pip-audit
+          pip-audit -r requirements.txt
           npm audit --omit=dev

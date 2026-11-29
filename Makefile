@@ -44,7 +44,7 @@ build:
 	docker build -t $(SERVICE_NAME):latest .
 
 audit:
-	$(PYTHON) -m pip_audit
+	$(PYTHON) -m pip_audit -r requirements.txt
 	$(NPM) audit --omit=dev
 
 deploy:
