@@ -153,3 +153,11 @@ Largest frontend source files now: `useSaansAlmanac.ts 186`, `apiClient.ts 178`,
 `BreathingWindowStrip.tsx 173` (3 small components + constants), `HouseholdProfileForm.tsx 167`
 (declarative field list), `CommunityBriefView.tsx 150`. No single React component function exceeds ~120 lines.
 Backend was not modified in this step; the pytest, eval and mypy results above still apply.
+
+
+---
+
+### Commit 6 — Repo Hygiene (`CONTRIBUTING.md`, `Makefile` `help`, `docs/quality-report.md`)
+- Added [`CONTRIBUTING.md`](../CONTRIBUTING.md) documenting architectural invariants (deterministic Impact Engine grounding, clean layering, zero type escape hatches, 2-decimal coordinate privacy, and WCAG 2.2 AA requirements) and local verification commands.
+- Added a self-documenting `help` target to [`Makefile`](../Makefile).
+- Updated [`docs/quality-report.md`](quality-report.md) with the final 37-file `mypy --strict` / `ruff` count, 96% backend coverage (37 pytest tests), and 5-suite / 11-test Vitest + `jest-axe` summary.

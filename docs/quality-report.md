@@ -10,15 +10,16 @@
 
 | Gate | Target | Actual Result | Status |
 | :--- | :--- | :--- | :--- |
-| **Backend Linter (`ruff check`)** | 0 errors | `All checks passed!` (32 files) | ✅ PASS |
-| **Backend Typecheck (`mypy --strict`)** | 0 errors | `Success: no issues found in 32 source files` | ✅ PASS |
-| **Backend Line Coverage (`pytest --cov`)** | $\ge 90\%$ overall | **94% overall** (34 passed in 5.23s) | ✅ PASS |
-| **Impact Engine Coverage (`impact_engine.py`)** | $\ge 98\%$ + Hypothesis property tests | **98% line coverage** + monotonicity & $[0,100]\%$ bounds verified | ✅ PASS |
+| **Backend Linter (`ruff check`)** | 0 errors | `All checks passed!` (37 files) | ✅ PASS |
+| **Backend Typecheck (`mypy --strict`)** | 0 errors | `Success: no issues found in 37 source files` | ✅ PASS |
+| **Backend Line Coverage (`pytest --cov`)** | $\ge 90\%$ overall | **96% overall** (37 passed) | ✅ PASS |
+| **Impact Engine Coverage (`impact_engine.py` + `exposure_calculator.py`)** | $\ge 98\%$ + Hypothesis property tests | **100% / 98% line coverage** + monotonicity & $[0,100]\%$ bounds verified | ✅ PASS |
 | **Frontend Linters (`eslint`, `tsc --noEmit`, `prettier`)** | 0 errors, 0 warnings | 0 errors, 0 warnings (`All matched files use Prettier code style!`) | ✅ PASS |
-| **Frontend Unit & `jest-axe` A11y (`vitest`)** | 100% pass, 0 axe violations | **4 test suites, 6 tests passed, 0 axe violations** | ✅ PASS |
+| **Frontend Unit & `jest-axe` A11y (`vitest`)** | 100% pass, 0 axe violations | **5 test suites, 11 tests passed, 0 axe violations** | ✅ PASS |
 | **Golden Scenario Evals (`make eval`)** | $\ge 15$ scenarios, 100% pass | **16/16 scenarios passed (100%)** across EN & HI | ✅ PASS |
 | **E2E + Playwright Axe Scan (`npm run test:e2e`)** | Desktop + Mobile, EN + HI, 0 violations | **2/2 passed** (`desktop-chromium` 1280x800, `mobile-chromium` Pixel 7 390x844), **0 axe violations** | ✅ PASS |
 | **Security Dependency Audit (`pip-audit` & `npm audit`)** | 0 production vulnerabilities | `pip-audit`: `No known vulnerabilities found`; `npm audit --omit=dev`: `found 0 vulnerabilities` | ✅ PASS |
+| **Code Quality Architecture Gate** | Single-purpose modules, 0 `Any` / `# type: ignore`, React components $\le 150$ lines | Centralized `SaansError` hierarchy, decomposed backend services (`plan_templates`, `chat_responder`, `community_service`, `exposure_calculator`), extracted frontend hooks (`useSaansAlmanac`, `useLocationSearch`, `useAskSaans`) & sub-components | ✅ PASS |
 
 ---
 

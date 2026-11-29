@@ -1,10 +1,21 @@
-.PHONY: setup dev test lint build eval audit deploy
+.PHONY: help setup dev test lint build eval audit deploy
 
 PYTHON ?= python
 NPM ?= npm
 GCP_PROJECT_ID ?= your-gcp-project-id
 GCP_REGION ?= asia-south1
 SERVICE_NAME ?= saans-app
+
+help: ## Show available Makefile targets
+	@echo "Saans ('breath') — Available Make Targets:"
+	@echo "  make setup   - Install Python (.[dev]) and Node dependencies"
+	@echo "  make dev     - Run FastAPI backend server on http://127.0.0.1:8080"
+	@echo "  make lint    - Run ruff, mypy --strict, eslint, tsc --noEmit, and prettier"
+	@echo "  make test    - Run pytest, vitest + jest-axe, and 16 golden evals"
+	@echo "  make eval    - Run the 16 golden evaluation scenarios standalone"
+	@echo "  make build   - Build production frontend assets and Docker container"
+	@echo "  make audit   - Run pip-audit and npm audit for dependency vulnerabilities"
+	@echo "  make deploy  - Build and deploy container to Google Cloud Run"
 
 setup:
 	$(PYTHON) -m pip install -e ".[dev]"
