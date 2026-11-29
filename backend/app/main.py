@@ -13,9 +13,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.v1.routes import router as v1_router
-from backend.app.config import get_settings
+from backend.app.config import Settings, get_settings
 from backend.app.constants import CONSTANTS_VERSION
 from backend.app.dependencies import get_http_client, get_rate_limiter
+from backend.app.errors import register_exception_handlers
 from backend.app.logging_config import configure_logging
 from backend.app.middleware import SecurityAndObservabilityMiddleware
 
@@ -29,6 +30,46 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await get_http_client().close()
 
 
+def _register_ops_probes(app: FastAPI, settings: Settings) -> None:
+    """Register liveness (/healthz) and readiness (/readyz) probes."""
+
+    @app.get("/healthz", tags=["ops"])
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok", "service": "saans", "version": "1.0.0"}
+
+    @app.get("/readyz", tags=["ops"])
+    async def readyz() -> dict[str, object]:
+        return {
+            "status": "ready",
+            "constants_version": CONSTANTS_VERSION,
+            "live_air_enabled": settings.is_live_air_enabled,
+            "live_gemini_enabled": settings.is_live_gemini_enabled,
+            "demo_fallback_ready": True,
+        }
+
+
+def _mount_frontend_spa(app: FastAPI) -> None:
+    """Mount compiled React static assets and SPA catch-all route if dist folder exists."""
+    dist_dir = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if not dist_dir.is_dir():
+        return
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
+    async def serve_spa(full_path: str) -> FileResponse | JSONResponse:
+        if full_path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "API endpoint not found"})
+        candidate = (dist_dir / full_path).resolve()
+        if full_path and candidate.is_file() and str(candidate).startswith(str(dist_dir.resolve())):
+            return FileResponse(str(candidate))
+        index_file = dist_dir / "index.html"
+        if index_file.is_file():
+            return FileResponse(str(index_file))
+        return JSONResponse(status_code=404, content={"detail": "Frontend build not found"})
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
     settings = get_settings()
@@ -37,16 +78,14 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Saans API — Breathe Smarter Through Smog Season",
         version="1.0.0",
-        description=(
-            "GenAI-powered & deterministically grounded urban air quality assistant "
-            "helping families and communities navigate winter smog."
-        ),
+        description="Citizen Air-Quality Field Almanac & Deterministic Impact Engine.",
         docs_url="/docs" if is_dev else None,
         redoc_url="/redoc" if is_dev else None,
         openapi_url="/openapi.json" if is_dev else None,
         lifespan=lifespan,
     )
 
+    register_exception_handlers(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -61,7 +100,6 @@ def create_app() -> FastAPI:
         ],
         expose_headers=["ETag", "X-Request-ID"],
     )
-
     app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         SecurityAndObservabilityMiddleware,
@@ -70,46 +108,8 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(v1_router)
-
-    @app.get("/healthz", tags=["ops"])
-    async def healthz() -> dict[str, str]:
-        """Liveness probe for Cloud Run / container orchestrators."""
-        return {"status": "ok", "service": "saans", "version": "1.0.0"}
-
-    @app.get("/readyz", tags=["ops"])
-    async def readyz() -> dict[str, object]:
-        """Readiness probe reporting live vs. demo fallback operational status."""
-        return {
-            "status": "ready",
-            "constants_version": CONSTANTS_VERSION,
-            "live_air_enabled": settings.is_live_air_enabled,
-            "live_gemini_enabled": settings.is_live_gemini_enabled,
-            "demo_fallback_ready": True,
-        }
-
-    # Serve compiled frontend static bundle if present (production / built container)
-    dist_dir = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-    if dist_dir.is_dir():
-        assets_dir = dist_dir / "assets"
-        if assets_dir.is_dir():
-            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
-
-        @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
-        async def serve_spa(full_path: str) -> FileResponse | JSONResponse:
-            if full_path.startswith("api/"):
-                return JSONResponse(status_code=404, content={"detail": "API endpoint not found"})
-            candidate = (dist_dir / full_path).resolve()
-            if (
-                full_path
-                and candidate.is_file()
-                and str(candidate).startswith(str(dist_dir.resolve()))
-            ):
-                return FileResponse(str(candidate))
-            index_file = dist_dir / "index.html"
-            if index_file.is_file():
-                return FileResponse(str(index_file))
-            return JSONResponse(status_code=404, content={"detail": "Frontend build not found"})
-
+    _register_ops_probes(app, settings)
+    _mount_frontend_spa(app)
     return app
 
 

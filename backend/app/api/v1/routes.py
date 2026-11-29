@@ -6,7 +6,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from backend.app.config import Settings
@@ -133,14 +133,11 @@ def _resolve_uid(
     x_anonymous_uid: str | None,
     settings: Settings,
 ) -> tuple[str, bool]:
-    try:
-        return verify_firebase_or_demo_uid(
-            authorization_header=authorization,
-            x_anonymous_uid=x_anonymous_uid,
-            gcp_project_id=settings.gcp_project_id,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    return verify_firebase_or_demo_uid(
+        authorization_header=authorization,
+        x_anonymous_uid=x_anonymous_uid,
+        gcp_project_id=settings.gcp_project_id,
+    )
 
 
 @router.get("/profile", response_model=ProfileRecordResponse)

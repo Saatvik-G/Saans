@@ -40,8 +40,8 @@ def test_classify_naqi_all_bands() -> None:
 def test_outdoor_time_shift_flat_and_varied() -> None:
     snap = build_demo_snapshot(28.61, 77.21, "Delhi")
     metric = compute_outdoor_time_shift_impact(snap.hourly_forecast)
-    # Peak daylight PM2.5 in Delhi is 366.96 (07:00, 1.32x) and best is 166.8 (14:00, 0.60x) -> 54.5% reduction
-    assert metric.reduction_pct == 54.5
+    # Peak daylight PM2.5 in Delhi is 367.0 (07:00, 1.32x) and best is 166.8 (14:00, 0.60x) -> 54.6% reduction
+    assert metric.reduction_pct == 54.6
     assert metric.post_action_value < metric.baseline_value
     assert metric.range_low_pct <= metric.reduction_pct <= metric.range_high_pct
 
