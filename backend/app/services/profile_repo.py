@@ -40,11 +40,11 @@ class _FirestoreDocRefProto(Protocol):
 
 
 class _FirestoreCollectionProto(Protocol):
-    def document(self, document_id: str) -> _FirestoreDocRefProto: ...
+    def document(self, document_id: str | None = None) -> _FirestoreDocRefProto: ...
 
 
 class _FirestoreClientProto(Protocol):
-    def collection(self, collection_name: str) -> _FirestoreCollectionProto: ...
+    def collection(self, *collection_path: str) -> _FirestoreCollectionProto: ...
 
 
 def _verify_bearer_token(token: str, gcp_project_id: str) -> tuple[str, bool]:
