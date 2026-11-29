@@ -1,0 +1,29 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users may read, write, or delete ONLY their own coarse household profile document
+    // keyed by their verified Firebase Anonymous Auth UID.
+    // Strict PII prohibition: reject any write containing name, email, phone, address, or raw GPS.
+    match /saans_profiles/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && !( 'name' in request.resource.data )
+        && !( 'email' in request.resource.data )
+        && !( 'phone' in request.resource.data )
+        && !( 'address' in request.resource.data )
+        && !( 'raw_lat' in request.resource.data )
+        && !( 'raw_lon' in request.resource.data )
+        && request.resource.data.profile.household_size >= 1
+        && request.resource.data.profile.household_size <= 25;
+    }
+
+    // Default deny all other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

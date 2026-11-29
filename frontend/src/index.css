@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Visible keyboard focus ring for WCAG 2.2 AA compliance */
+  :focus-visible {
+    outline: 3px solid #0f766e !important;
+    outline-offset: 2px !important;
+  }
+}
+
+.severe-contrast-mode {
+  background-color: #020617 !important;
+  color: #ffffff !important;
+}
+
+.severe-contrast-mode :focus-visible {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 3px !important;
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Saans logo">
+  <rect width="64" height="64" rx="14" fill="#0f766e" />
+  <path
+    d="M16 34c8-10 24-10 32 0M20 42c6-7 18-7 24 0M24 24c4-5 12-5 16 0"
+    stroke="#ffffff"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    fill="none"
+  />
+</svg>

@@ -1,0 +1,52 @@
+{
+  "name": "saans-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Saans: Breathe smarter through smog season — Accessible React 18 + TypeScript PWA",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"frontend/src/**/*.{ts,tsx}\" --max-warnings 0",
+    "format:check": "prettier --check \"frontend/src/**/*.{ts,tsx,json,css}\"",
+    "format": "prettier --write \"frontend/src/**/*.{ts,tsx,json,css}\"",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "generate:types": "openapi-typescript http://127.0.0.1:8080/openapi.json -o frontend/src/types/openapi.d.ts"
+  },
+  "dependencies": {
+    "i18next": "26.3.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-i18next": "15.2.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@playwright/test": "1.49.1",
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.1.0",
+    "@testing-library/user-event": "14.5.2",
+    "@types/jest-axe": "3.5.9",
+    "@types/node": "22.10.2",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "@typescript-eslint/eslint-plugin": "8.19.0",
+    "@typescript-eslint/parser": "8.19.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "autoprefixer": "10.4.20",
+    "eslint": "8.57.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "5.1.0",
+    "jest-axe": "9.0.0",
+    "jsdom": "25.0.1",
+    "openapi-typescript": "7.4.4",
+    "postcss": "8.4.49",
+    "prettier": "3.4.2",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.7.2",
+    "vite": "6.0.6",
+    "vitest": "2.1.8"
+  }
+}
