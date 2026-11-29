@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { BudgetBand, CommuteMode, CookingFuel, HouseholdProfile } from "../types/api";
+import { ProfileFlagsFieldset } from "./ProfileFlagsFieldset";
 
 interface HouseholdProfileFormProps {
   profile: HouseholdProfile;
@@ -24,10 +25,7 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
   const { t } = useTranslation();
 
   const updateField = <K extends keyof HouseholdProfile>(key: K, value: HouseholdProfile[K]) => {
-    onChangeProfile({
-      ...profile,
-      [key]: value,
-    });
+    onChangeProfile({ ...profile, [key]: value });
   };
 
   const inputClass = `w-full min-h-[44px] px-3 py-2 border text-sm font-mono ${
@@ -194,80 +192,16 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           </div>
         </div>
 
-        {/* Accessible Coarse Checkboxes (min 44px touch targets) */}
-        <fieldset className="pt-2">
-          <legend className="text-xs font-mono font-bold uppercase tracking-wider opacity-80 mb-2">
-            Household Context Flags
-          </legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.has_children_under_5}
-                onChange={(e) => updateField("has_children_under_5", e.target.checked)}
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.childrenUnder5")}</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.has_elderly}
-                onChange={(e) => updateField("has_elderly", e.target.checked)}
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.elderly")}</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.has_sensitive_member}
-                onChange={(e) => updateField("has_sensitive_member", e.target.checked)}
-                data-testid="checkbox-sensitive-group"
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.sensitiveGroup")}</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.has_purifier}
-                onChange={(e) => updateField("has_purifier", e.target.checked)}
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.hasPurifier")}</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.windows_sealed}
-                onChange={(e) => updateField("windows_sealed", e.target.checked)}
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.windowsSealed")}</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
-              <input
-                type="checkbox"
-                checked={profile.can_work_from_home}
-                onChange={(e) => updateField("can_work_from_home", e.target.checked)}
-                className="w-5 h-5 accent-verdigris shrink-0"
-              />
-              <span>{t("profile.canWfh")}</span>
-            </label>
-          </div>
-        </fieldset>
+        <ProfileFlagsFieldset
+          profile={profile}
+          onToggleFlag={(k, checked) => updateField(k, checked)}
+        />
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
             type="submit"
             data-testid="recalculate-plan-btn"
-            className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
+            className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
               severeMode
                 ? "bg-yellow-400 text-slate-950 border-yellow-400 hover:bg-yellow-300"
                 : darkMode
@@ -281,7 +215,7 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           <button
             type="button"
             onClick={onSaveProfile}
-            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border transition ${
+            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border ${
               severeMode
                 ? "border-slate-500 bg-slate-800 text-white hover:bg-slate-700"
                 : darkMode

@@ -35,11 +35,9 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
   const submitQuestion = async (qText: string) => {
     const trimmed = qText.trim();
     if (!trimmed || streaming) return;
-
     setErrorMsg(null);
     const userMsgId = `u-${Date.now()}`;
     const assistantMsgId = `a-${Date.now()}`;
-
     setMessages((prev) => [
       ...prev,
       { id: userMsgId, role: "user", text: trimmed },
@@ -80,7 +78,6 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
         <p className="text-xs mt-1 opacity-85">{t("chat.subheading")}</p>
       </div>
 
-      {/* Suggested Question Prompts */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested questions">
         {Array.isArray(suggestedChips) &&
           suggestedChips.map((chip, idx) => (
@@ -90,12 +87,12 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
               disabled={streaming}
               onClick={() => void submitQuestion(chip)}
               data-testid={`chat-chip-${idx}`}
-              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold border text-left transition ${
+              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold border text-left ${
                 severeMode
-                  ? "border-slate-600 bg-slate-800 text-yellow-300 hover:bg-slate-700"
+                  ? "border-slate-600 bg-slate-800 text-yellow-300"
                   : darkMode
-                    ? "border-night-border bg-night text-teal-300 hover:bg-slate-800"
-                    : "border-ink/60 bg-paper text-ink hover:bg-paper-warm"
+                    ? "border-night-border bg-night text-teal-300"
+                    : "border-ink/60 bg-paper text-ink"
               }`}
             >
               [Q{idx + 1}] {chip}
@@ -103,7 +100,6 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
           ))}
       </div>
 
-      {/* Conversation Live Region (Rendered strictly as safe text, never innerHTML) */}
       <div
         role="log"
         aria-live="polite"
@@ -127,19 +123,7 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
             <div
               key={m.id}
               data-testid={`chat-msg-${m.role}`}
-              className={`p-3.5 text-sm border-l-4 ${
-                m.role === "user"
-                  ? severeMode
-                    ? "bg-slate-800 border-yellow-400 text-yellow-300 font-semibold"
-                    : darkMode
-                      ? "bg-night-surface border-teal-400 text-night-text font-medium"
-                      : "bg-paper-warm border-ink text-ink font-medium"
-                  : severeMode
-                    ? "bg-slate-900 border-emerald-400 text-white"
-                    : darkMode
-                      ? "bg-night-surface border-emerald-400 text-night-text"
-                      : "bg-paper-card border-verdigris text-ink"
-              }`}
+              className="p-3.5 text-sm border-l-4 border-current"
             >
               <div className="text-[11px] font-mono font-bold uppercase opacity-75 mb-1">
                 {m.role === "user" ? "HOUSEHOLD INQUIRY" : "SAANS FIELD DESK"}
@@ -156,7 +140,6 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
         </p>
       )}
 
-      {/* Question Input Form */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -188,12 +171,12 @@ export const AskSaansChat: React.FC<AskSaansChatProps> = ({
           type="submit"
           disabled={streaming || !question.trim()}
           data-testid="chat-submit-btn"
-          className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 transition disabled:opacity-50 ${
+          className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 disabled:opacity-50 ${
             severeMode
-              ? "bg-yellow-400 text-slate-950 border-yellow-400 hover:bg-yellow-300"
+              ? "bg-yellow-400 text-slate-950 border-yellow-400"
               : darkMode
-                ? "bg-teal-400 text-slate-950 border-teal-400 hover:bg-teal-300"
-                : "bg-ink text-paper border-ink hover:bg-ink-muted"
+                ? "bg-teal-400 text-slate-950 border-teal-400"
+                : "bg-ink text-paper border-ink"
           }`}
         >
           {streaming ? t("chat.sending") : t("chat.sendBtn")}

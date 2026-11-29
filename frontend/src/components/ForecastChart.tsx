@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HourlyForecastPoint, TimeWindowRecommendation } from "../types/api";
+import { ForecastDataTable } from "./ForecastDataTable";
 
 interface ForecastChartProps {
   hourlyForecast: HourlyForecastPoint[];
@@ -8,6 +9,21 @@ interface ForecastChartProps {
   worstWindow: TimeWindowRecommendation;
   darkMode: boolean;
   severeMode: boolean;
+}
+
+function getBarColor(
+  isBest: boolean,
+  isWorst: boolean,
+  darkMode: boolean,
+  severeMode: boolean
+): string {
+  if (severeMode) {
+    return isBest ? "#34D399" : isWorst ? "#FB7185" : "#FACC15";
+  }
+  if (darkMode) {
+    return isBest ? "#2DD4BF" : isWorst ? "#FB7185" : "#94A3B8";
+  }
+  return isBest ? "#1B5E4B" : isWorst ? "#881337" : "#5E645F";
 }
 
 export const ForecastChart: React.FC<ForecastChartProps> = ({
@@ -45,7 +61,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
           onClick={() => setShowTable((prev) => !prev)}
           aria-expanded={showTable}
           data-testid="toggle-forecast-table-btn"
-          className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
+          className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
             severeMode
               ? "border-yellow-400 bg-slate-800 text-yellow-300 hover:bg-slate-700"
               : darkMode
@@ -78,9 +94,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
             <desc id="svg-strip-desc">
               {`24-hour diurnal PM2.5 strip. Lowest PM2.5 breathing window is ${bestWindow.start_hour} to ${bestWindow.end_hour} averaging ${bestWindow.average_pm25_ugm3} micrograms per cubic meter. Highest smog inversion window is ${worstWindow.start_hour} to ${worstWindow.end_hour} averaging ${worstWindow.average_pm25_ugm3} micrograms per cubic meter.`}
             </desc>
-
             <defs>
-              {/* Diagonal hatch pattern for morning inversion peak (shape/pattern + color + text) */}
               <pattern
                 id="inversion-hatch"
                 width="6"
@@ -98,8 +112,6 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                 />
               </pattern>
             </defs>
-
-            {/* Horizontal reference guidelines */}
             <line
               x1="0"
               y1={plotTop}
@@ -117,34 +129,16 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
               stroke="currentColor"
               strokeOpacity="0.5"
             />
-
             {hourlyForecast.map((pt) => {
               const x = pt.hour_index * colWidth + 3;
               const barW = colWidth - 6;
-              const ratio = Math.min(1, Math.max(0.1, pt.pm25_ugm3 / maxPm25));
-              const barH = Math.round(ratio * plotHeight);
+              const barH = Math.round(
+                Math.min(1, Math.max(0.1, pt.pm25_ugm3 / maxPm25)) * plotHeight
+              );
               const y = plotBottom - barH;
-
               const isBest = pt.hour_index >= 13 && pt.hour_index <= 15;
               const isWorst = pt.hour_index >= 6 && pt.hour_index <= 9;
-
-              const fill = severeMode
-                ? isBest
-                  ? "#34D399"
-                  : isWorst
-                    ? "#FB7185"
-                    : "#FACC15"
-                : darkMode
-                  ? isBest
-                    ? "#2DD4BF"
-                    : isWorst
-                      ? "#FB7185"
-                      : "#94A3B8"
-                  : isBest
-                    ? "#1B5E4B"
-                    : isWorst
-                      ? "#881337"
-                      : "#5E645F";
+              const fill = getBarColor(isBest, isWorst, darkMode, severeMode);
 
               return (
                 <g key={pt.hour_index}>
@@ -168,21 +162,11 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                       opacity="0.35"
                     />
                   )}
-                  {/* Top geometric marker for non-color differentiation */}
-                  {isBest && (
-                    <circle
-                      cx={x + barW / 2}
-                      cy={y - 7}
-                      r="3.5"
-                      fill={severeMode ? "#34D399" : darkMode ? "#2DD4BF" : "#1B5E4B"}
-                    />
-                  )}
+                  {isBest && <circle cx={x + barW / 2} cy={y - 7} r="3.5" fill={fill} />}
                   {isWorst && (
                     <polygon
-                      points={`${x + barW / 2},${y - 11} ${x + barW / 2 - 4},${y - 4} ${
-                        x + barW / 2 + 4
-                      },${y - 4}`}
-                      fill={severeMode ? "#FB7185" : "#881337"}
+                      points={`${x + barW / 2},${y - 11} ${x + barW / 2 - 4},${y - 4} ${x + barW / 2 + 4},${y - 4}`}
+                      fill={fill}
                     />
                   )}
                   {pt.hour_index % 2 === 0 && (
@@ -200,8 +184,6 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                 </g>
               );
             })}
-
-            {/* Window bracket captions inside SVG */}
             <text
               x={8 * colWidth}
               y={svgHeight - 4}
@@ -232,58 +214,11 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
           </div>
         </div>
       ) : (
-        <div
-          role="region"
-          aria-label={t("snapshot.tableCaption")}
-          className="border-2 border-current"
-        >
-          <table
-            data-testid="forecast-data-table"
-            className="w-full text-left text-xs md:text-sm font-mono"
-          >
-            <caption className="sr-only">{t("snapshot.tableCaption")}</caption>
-            <thead
-              className={
-                severeMode
-                  ? "bg-slate-800 text-yellow-300"
-                  : darkMode
-                    ? "bg-night-surface text-night-text"
-                    : "bg-paper-warm text-ink"
-              }
-            >
-              <tr>
-                <th scope="col" className="px-3 py-2 font-bold">
-                  Hour
-                </th>
-                <th scope="col" className="px-3 py-2 font-bold">
-                  AQI
-                </th>
-                <th scope="col" className="px-3 py-2 font-bold">
-                  Category
-                </th>
-                <th scope="col" className="px-3 py-2 font-bold">
-                  PM2.5 (µg/m³)
-                </th>
-                <th scope="col" className="px-3 py-2 font-bold">
-                  PM10 (µg/m³)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-current/20">
-              {hourlyForecast.map((pt) => (
-                <tr key={pt.hour_index}>
-                  <th scope="row" className="px-3 py-1.5 font-semibold">
-                    {pt.hour_label}
-                  </th>
-                  <td className="px-3 py-1.5 font-bold">{pt.aqi}</td>
-                  <td className="px-3 py-1.5">{pt.category}</td>
-                  <td className="px-3 py-1.5">{pt.pm25_ugm3}</td>
-                  <td className="px-3 py-1.5">{pt.pm10_ugm3}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ForecastDataTable
+          hourlyForecast={hourlyForecast}
+          darkMode={darkMode}
+          severeMode={severeMode}
+        />
       )}
     </div>
   );

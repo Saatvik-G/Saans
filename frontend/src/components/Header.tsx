@@ -1,6 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { SupportedLanguage } from "../types/api";
+import { HeaderToolbar } from "./HeaderToolbar";
 
 interface HeaderProps {
   language: SupportedLanguage;
@@ -14,18 +15,17 @@ interface HeaderProps {
   onDeleteData: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
-  language,
-  onToggleLanguage,
-  darkMode,
-  onToggleDarkMode,
-  severeMode,
-  onToggleSevereMode,
-  simpleMode,
-  onToggleSimpleMode,
-  onDeleteData,
-}) => {
+const NAV_CHAPTERS = [
+  { href: "#section-location", key: "nav.location" },
+  { href: "#section-snapshot", key: "nav.snapshot" },
+  { href: "#section-plan", key: "nav.plan" },
+  { href: "#section-chat", key: "nav.chat" },
+  { href: "#section-community", key: "nav.community" },
+] as const;
+
+export const Header: React.FC<HeaderProps> = (props) => {
   const { t } = useTranslation();
+  const { darkMode, severeMode } = props;
 
   return (
     <header
@@ -44,7 +44,6 @@ export const Header: React.FC<HeaderProps> = ({
         {t("app.skipToContent")}
       </a>
 
-      {/* Almanac Top Masthead Bar */}
       <div
         className={`border-b px-4 py-1.5 text-[11px] font-mono uppercase tracking-widest ${
           severeMode
@@ -62,7 +61,6 @@ export const Header: React.FC<HeaderProps> = ({
 
       <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          {/* Editorial Compass / Wind-Vane Seal (Custom SVG, no emojis) */}
           <div
             className={`w-12 h-12 border-2 flex items-center justify-center shrink-0 ${
               severeMode
@@ -109,91 +107,9 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="toolbar"
-          aria-label="Edition, contrast, and privacy controls"
-        >
-          <button
-            type="button"
-            onClick={onToggleLanguage}
-            aria-label={`Switch language to ${language === "en" ? "Hindi" : "English"}`}
-            className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition ${
-              severeMode
-                ? "border-yellow-400 bg-slate-900 text-yellow-300 hover:bg-slate-800"
-                : darkMode
-                  ? "border-night-border bg-night text-night-text hover:bg-slate-800"
-                  : "border-ink bg-paper text-ink hover:bg-paper-warm"
-            }`}
-          >
-            [A/अ] {t("app.languageToggle")}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleDarkMode}
-            aria-pressed={darkMode}
-            data-testid="dark-mode-toggle-btn"
-            className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition ${
-              darkMode
-                ? "border-teal-400 bg-teal-950 text-teal-200"
-                : severeMode
-                  ? "border-slate-500 bg-slate-900 text-white"
-                  : "border-ink bg-paper text-ink hover:bg-paper-warm"
-            }`}
-          >
-            {t("app.darkModeToggle")}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleSimpleMode}
-            aria-pressed={simpleMode}
-            className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition ${
-              simpleMode
-                ? "border-verdigris bg-verdigris text-white"
-                : severeMode
-                  ? "border-slate-500 bg-slate-900 text-white"
-                  : darkMode
-                    ? "border-night-border bg-night text-night-text"
-                    : "border-ink bg-paper text-ink hover:bg-paper-warm"
-            }`}
-          >
-            {t("app.simpleModeToggle")}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleSevereMode}
-            aria-pressed={severeMode}
-            className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
-              severeMode
-                ? "border-yellow-400 bg-yellow-400 text-slate-950"
-                : darkMode
-                  ? "border-amber-400 bg-night text-amber-300"
-                  : "border-rose-900 bg-rose-950 text-white hover:bg-rose-900"
-            }`}
-          >
-            {t("app.severeModeToggle")}
-          </button>
-
-          <button
-            type="button"
-            onClick={onDeleteData}
-            className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition ${
-              severeMode
-                ? "border-rose-400 bg-slate-900 text-rose-300"
-                : darkMode
-                  ? "border-rose-500 bg-night text-rose-300"
-                  : "border-rose-900 bg-paper text-rose-900 hover:bg-rose-50"
-            }`}
-          >
-            {t("app.deleteMyData")}
-          </button>
-        </div>
+        <HeaderToolbar {...props} />
       </div>
 
-      {/* Almanac Chapter Index Bar */}
       <nav
         aria-label="Almanac chapters"
         className={`border-t ${
@@ -205,46 +121,16 @@ export const Header: React.FC<HeaderProps> = ({
         }`}
       >
         <ul className="max-w-6xl mx-auto px-4 py-1 flex flex-wrap gap-1 md:gap-4 text-xs font-mono uppercase tracking-wider font-bold">
-          <li>
-            <a
-              href="#section-location"
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
-            >
-              {t("nav.location")}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#section-snapshot"
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
-            >
-              {t("nav.snapshot")}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#section-plan"
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
-            >
-              {t("nav.plan")}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#section-chat"
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
-            >
-              {t("nav.chat")}
-            </a>
-          </li>
-          <li>
-            <a
-              href="#section-community"
-              className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
-            >
-              {t("nav.community")}
-            </a>
-          </li>
+          {NAV_CHAPTERS.map((ch) => (
+            <li key={ch.href}>
+              <a
+                href={ch.href}
+                className="inline-flex items-center min-h-[44px] px-2.5 py-1.5 hover:underline"
+              >
+                {t(ch.key)}
+              </a>
+            </li>
+          ))}
         </ul>
       </nav>
     </header>

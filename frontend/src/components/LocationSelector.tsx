@@ -63,20 +63,14 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
     setGeoStatus("Requesting coarse location (rounded to 2 decimal places)...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const roundedLat = roundCoordinate(pos.coords.latitude);
-        const roundedLon = roundCoordinate(pos.coords.longitude);
+        const rLat = roundCoordinate(pos.coords.latitude);
+        const rLon = roundCoordinate(pos.coords.longitude);
         setGeoStatus(
-          `Coarse grid set to (${roundedLat.toFixed(2)}, ${roundedLon.toFixed(2)}). Raw GPS discarded.`
+          `Coarse grid set to (${rLat.toFixed(2)}, ${rLon.toFixed(2)}). Raw GPS discarded.`
         );
-        onSelectLocation({
-          city: currentLocation.city,
-          lat: roundedLat,
-          lon: roundedLon,
-        });
+        onSelectLocation({ city: currentLocation.city, lat: rLat, lon: rLon });
       },
-      () => {
-        setGeoStatus("Location permission declined. Using selected city preset.");
-      },
+      () => setGeoStatus("Location permission declined. Using selected city preset."),
       { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
     );
   };
@@ -107,7 +101,6 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
           </p>
         </div>
 
-        {/* Reference station pills */}
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="group"
@@ -123,7 +116,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
                 onClick={() => onSelectLocation(preset)}
                 aria-pressed={active}
                 data-testid={`city-pill-${preset.city.toLowerCase()}`}
-                className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase border transition ${
+                className={`min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase border ${
                   active
                     ? severeMode
                       ? "bg-yellow-400 text-slate-950 border-yellow-400"
@@ -131,10 +124,10 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
                         ? "bg-teal-400 text-slate-950 border-teal-400"
                         : "bg-ink text-paper border-ink"
                     : severeMode
-                      ? "bg-slate-800 text-white border-slate-600 hover:bg-slate-700"
+                      ? "bg-slate-800 text-white border-slate-600"
                       : darkMode
-                        ? "bg-night text-night-text border-night-border hover:bg-slate-800"
-                        : "bg-paper text-ink border-ink/50 hover:bg-paper-warm"
+                        ? "bg-night text-night-text border-night-border"
+                        : "bg-paper text-ink border-ink/50"
                 }`}
               >
                 {preset.city}
@@ -171,13 +164,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
             <ul
               role="listbox"
               aria-label="City suggestions"
-              className={`mt-1 border-2 divide-y z-20 relative ${
-                severeMode
-                  ? "bg-slate-900 border-yellow-400 divide-slate-700"
-                  : darkMode
-                    ? "bg-night-surface border-night-border divide-night-border"
-                    : "bg-paper border-ink divide-paper-border"
-              }`}
+              className="mt-1 border-2 divide-y z-20 relative bg-paper text-ink"
             >
               {suggestions.map((s) => (
                 <li key={`${s.name}-${s.lat}`}>
@@ -187,7 +174,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
                     className="w-full text-left px-4 py-2.5 min-h-[44px] text-sm hover:underline flex justify-between items-center"
                   >
                     <span className="font-semibold">
-                      {s.name}, <span className="font-normal">{s.state_or_country}</span>
+                      {s.name}, {s.state_or_country}
                     </span>
                     <span className="text-xs font-mono">
                       ({s.lat.toFixed(2)}, {s.lon.toFixed(2)})
@@ -203,26 +190,14 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
           <button
             type="button"
             onClick={handleUseMyLocation}
-            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 transition flex items-center justify-center gap-2 ${
+            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 flex items-center justify-center gap-2 ${
               severeMode
-                ? "border-yellow-400 bg-slate-800 text-yellow-300 hover:bg-slate-700"
+                ? "border-yellow-400 bg-slate-800 text-yellow-300"
                 : darkMode
-                  ? "border-teal-400 bg-night text-teal-300 hover:bg-slate-800"
-                  : "border-verdigris bg-verdigris-light text-verdigris-dark hover:bg-paper-warm"
+                  ? "border-teal-400 bg-night text-teal-300"
+                  : "border-verdigris bg-verdigris-light text-verdigris-dark"
             }`}
           >
-            <svg
-              className="w-4 h-4 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="7" />
-              <circle cx="12" cy="12" r="2" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </svg>
             <span>{t("location.useMyLocation")}</span>
           </button>
         </div>

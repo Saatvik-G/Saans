@@ -56,12 +56,12 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
             type="button"
             onClick={() => void handleCopy()}
             data-testid="copy-community-brief-btn"
-            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
+            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 ${
               severeMode
                 ? "border-yellow-400 bg-yellow-400 text-slate-950"
                 : darkMode
                   ? "border-teal-400 bg-teal-400 text-slate-950"
-                  : "border-ink bg-ink text-paper hover:bg-ink-muted"
+                  : "border-ink bg-ink text-paper"
             }`}
           >
             {copied ? t("community.copied") : t("community.copyBriefBtn")}
@@ -70,12 +70,12 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border transition ${
+            className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider border ${
               severeMode
                 ? "border-slate-500 bg-slate-800 text-white"
                 : darkMode
                   ? "border-night-border bg-night text-night-text"
-                  : "border-ink bg-paper text-ink hover:bg-paper-warm"
+                  : "border-ink bg-paper text-ink"
             }`}
           >
             {t("community.printBriefBtn")}
@@ -83,31 +83,15 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
         </div>
       </div>
 
-      {/* School Outdoor Activity Advisory Banner */}
       <div
         data-testid="school-advisory-banner"
-        className={`p-4 border-l-4 text-sm font-semibold ${
-          severeMode
-            ? "bg-slate-950 border-yellow-400 text-yellow-200"
-            : darkMode
-              ? "bg-night border-amber-400 text-amber-200"
-              : "bg-paper-warm border-ink text-ink"
-        }`}
+        className="p-4 border-l-4 border-current text-sm font-semibold"
       >
         <span className="font-mono text-xs uppercase mr-2">[SCHOOL BULLETIN]</span>
         {brief.school_outdoor_advisory}
       </div>
 
-      {/* Interactive N-Household Slider + Collective Impact Metrics */}
-      <div
-        className={`p-5 border ${
-          severeMode
-            ? "bg-slate-950 border-slate-700"
-            : darkMode
-              ? "bg-night border-night-border"
-              : "bg-paper border-ink"
-        }`}
-      >
+      <div className="p-5 border border-current/40">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="flex-1">
             <label
@@ -129,11 +113,6 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
               onChange={(e) => onChangeHouseholdsCount(Number(e.target.value))}
               className="w-full h-3 accent-verdigris cursor-pointer"
             />
-            <div className="flex justify-between text-xs font-mono opacity-75 mt-1">
-              <span>10 homes</span>
-              <span>250 (1 RWA block)</span>
-              <span>1,000 (Full society/school)</span>
-            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -167,7 +146,6 @@ export const CommunityBriefView: React.FC<CommunityBriefViewProps> = ({
         />
       </div>
 
-      {/* 5 Collective Actions Almanac Dispatch */}
       <ol className="divide-y divide-current/25 border-t border-current/30">
         {brief.collective_actions.map((act) => (
           <li key={act.order} className="py-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
