@@ -7,6 +7,7 @@ interface SafetyBannerProps {
   isOffline: boolean;
   dataDeletedMessage: string | null;
   emergencyCard: EmergencyGuidanceCard | null;
+  darkMode: boolean;
   severeMode: boolean;
 }
 
@@ -15,24 +16,27 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
   isOffline,
   dataDeletedMessage,
   emergencyCard,
+  darkMode,
   severeMode,
 }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-3 space-y-2" aria-live="polite">
+    <div className="max-w-6xl mx-auto px-4 pt-4 space-y-2.5" aria-live="polite">
       {/* Persistent non-intrusive medical disclaimer */}
       <div
         role="note"
         aria-label="Medical disclaimer"
-        className={`px-4 py-2.5 rounded-lg border text-xs md:text-sm flex items-start gap-2.5 ${
+        className={`px-4 py-2.5 border text-xs md:text-sm flex items-start gap-3 ${
           severeMode
-            ? "bg-slate-900 border-slate-600 text-slate-100"
-            : "bg-slate-100 border-slate-300 text-slate-800"
+            ? "bg-slate-900 border-slate-500 text-slate-100"
+            : darkMode
+              ? "bg-night-surface border-night-border text-night-text"
+              : "bg-paper-warm border-paper-border text-ink"
         }`}
       >
-        <span aria-hidden="true" className="font-bold">
-          ℹ️
+        <span className="font-mono font-bold uppercase text-xs px-1.5 py-0.5 border border-current shrink-0">
+          NOTE
         </span>
         <span>{t("app.safetyDisclaimer")}</span>
       </div>
@@ -42,13 +46,17 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
         <div
           role="status"
           data-testid="demo-mode-banner"
-          className={`px-4 py-2.5 rounded-lg border text-xs md:text-sm font-medium flex items-center gap-2.5 ${
+          className={`px-4 py-2.5 border text-xs md:text-sm font-medium flex items-start gap-3 ${
             severeMode
               ? "bg-slate-900 border-yellow-400 text-yellow-300"
-              : "bg-amber-50 border-amber-300 text-amber-950"
+              : darkMode
+                ? "bg-night-surface border-amber-500/70 text-amber-200"
+                : "bg-amber-50/90 border-amber-800/40 text-amber-950"
           }`}
         >
-          <span aria-hidden="true">🧪</span>
+          <span className="font-mono font-bold uppercase text-xs px-1.5 py-0.5 border border-current shrink-0">
+            REF
+          </span>
           <span>{t("app.demoBanner")}</span>
         </div>
       )}
@@ -57,9 +65,9 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
       {isOffline && (
         <div
           role="alert"
-          className="px-4 py-2.5 rounded-lg border border-blue-400 bg-blue-50 text-blue-950 text-sm font-semibold"
+          className="px-4 py-2.5 border-2 border-teal-900 bg-teal-50 text-teal-950 text-sm font-semibold"
         >
-          📡 {t("app.offlineBanner")}
+          [OFFLINE DISPATCH] {t("app.offlineBanner")}
         </div>
       )}
 
@@ -68,9 +76,9 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
         <div
           role="status"
           data-testid="data-deleted-banner"
-          className="px-4 py-2.5 rounded-lg border border-emerald-500 bg-emerald-50 text-emerald-950 text-sm font-semibold"
+          className="px-4 py-2.5 border-2 border-verdigris bg-verdigris-light text-ink text-sm font-semibold"
         >
-          ✅ {dataDeletedMessage}
+          [ERASED] {dataDeletedMessage}
         </div>
       )}
 
@@ -79,14 +87,21 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
         <section
           aria-labelledby="emergency-card-heading"
           data-testid="emergency-guidance-card"
-          className={`p-4 rounded-xl border-2 ${
+          className={`p-4 border-2 ${
             severeMode
               ? "bg-slate-900 border-yellow-400 text-white"
-              : "bg-rose-50 border-rose-700 text-rose-950"
+              : darkMode
+                ? "bg-rose-950/50 border-rose-400 text-rose-100"
+                : "bg-rose-50 border-rose-900 text-rose-950"
           }`}
         >
-          <h2 id="emergency-card-heading" className="text-base font-bold flex items-center gap-2">
-            <span aria-hidden="true">🚑</span>
+          <h2
+            id="emergency-card-heading"
+            className="font-serif text-base font-bold flex items-center gap-2"
+          >
+            <span className="font-mono text-xs uppercase px-1.5 py-0.5 border border-current">
+              CLINICAL ALERT
+            </span>
             <span>{emergencyCard.headline}</span>
           </h2>
           <ul className="mt-2 list-disc list-inside text-sm space-y-1">
@@ -94,7 +109,7 @@ export const SafetyBanner: React.FC<SafetyBannerProps> = ({
               <li key={idx}>{symptom}</li>
             ))}
           </ul>
-          <p className="mt-2 text-sm font-semibold">{emergencyCard.helpline_note}</p>
+          <p className="mt-2 text-sm font-mono font-bold">{emergencyCard.helpline_note}</p>
         </section>
       )}
     </div>

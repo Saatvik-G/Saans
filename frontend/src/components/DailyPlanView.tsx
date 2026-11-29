@@ -5,6 +5,7 @@ import { ImpactExplanationDrawer } from "./ImpactExplanationModal";
 
 interface DailyPlanViewProps {
   plan: PersonalizedPlanResponse;
+  darkMode: boolean;
   severeMode: boolean;
   simpleMode: boolean;
 }
@@ -18,7 +19,20 @@ const TIME_SLOTS: Array<TimeOfDaySlot | "all"> = [
   "night",
 ];
 
-export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, simpleMode }) => {
+const SLOT_CLOCK_LABELS: Record<TimeOfDaySlot, string> = {
+  morning: "06:00 – 09:00",
+  commute: "09:00 – 11:00",
+  daytime: "13:00 – 16:00",
+  evening: "17:30 – 21:00",
+  night: "21:30 – 06:00",
+};
+
+export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
+  plan,
+  darkMode,
+  severeMode,
+  simpleMode,
+}) => {
   const { t } = useTranslation();
   const [selectedSlot, setSelectedSlot] = useState<TimeOfDaySlot | "all">("all");
 
@@ -33,59 +47,52 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
     <section
       id="section-plan"
       aria-labelledby="plan-heading"
-      className={`p-6 rounded-2xl border shadow-sm space-y-6 ${
+      className={`p-6 border-2 space-y-6 ${
         severeMode
           ? "bg-slate-900 border-yellow-400 text-white"
-          : "bg-white border-slate-200 text-slate-900"
+          : darkMode
+            ? "bg-night-surface border-night-border text-night-text"
+            : "bg-paper-card border-ink text-ink"
       }`}
     >
-      <div>
-        <h2 id="plan-heading" className="text-xl font-extrabold">
-          🛡️ {severeMode ? t("plan.severeHeading") : t("plan.heading")}
+      <div className="border-b pb-3 border-current/20 flex flex-col md:flex-row md:items-baseline md:justify-between gap-2">
+        <h2 id="plan-heading" className="font-serif text-xl md:text-2xl font-bold">
+          {severeMode ? t("plan.severeHeading") : t("plan.heading")}
         </h2>
-        <p className={`text-xs mt-1 ${severeMode ? "text-slate-300" : "text-slate-600"}`}>
-          Deterministic Impact Engine v{impact.constants_version} • Planner:{" "}
-          {plan.generation_source}
+        <p className="text-xs font-mono opacity-80">
+          IMPACT ENGINE v{impact.constants_version} • DISPATCH: {plan.generation_source}
         </p>
       </div>
 
-      {/* Deterministic Impact Engine Dashboard (3 Summary Cards) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Deterministic Impact Almanac Ledger (3 Editorial Columns) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 border-2 border-current divide-y lg:divide-y-0 lg:divide-x divide-current/30">
         {/* 1. 24-Hour Personal PM2.5 Exposure Score */}
-        <div
-          data-testid="exposure-score-card"
-          className={`p-4 rounded-xl border-2 ${
-            severeMode ? "bg-slate-950 border-yellow-400" : "bg-teal-50/70 border-teal-700"
-          }`}
-        >
-          <h3 className="text-sm font-extrabold uppercase tracking-wide">
+        <div data-testid="exposure-score-card" className="p-5">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
             {t("plan.exposureCardTitle")}
           </h3>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <div>
-              <div className="text-xs opacity-75">{t("plan.beforePlan")}</div>
-              <div className="text-xl font-bold line-through opacity-80">
+              <div className="text-xs font-mono opacity-75">{t("plan.beforePlan")}</div>
+              <div className="font-mono text-xl font-bold line-through opacity-80">
                 {impact.baseline_pm25_exposure_ugm3} µg/m³
               </div>
             </div>
-            <div className="text-xl font-bold" aria-hidden="true">
+            <div className="font-mono text-xl font-bold" aria-hidden="true">
               →
             </div>
             <div>
-              <div className="text-xs font-bold">{t("plan.afterPlan")}</div>
-              <div
-                data-testid="post-plan-pm25"
-                className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400"
-              >
-                {impact.post_plan_pm25_exposure_ugm3} µg/m³
+              <div className="text-xs font-mono font-bold">{t("plan.afterPlan")}</div>
+              <div data-testid="post-plan-pm25" className="font-mono text-3xl font-extrabold">
+                {impact.post_plan_pm25_exposure_ugm3} <span className="text-xs">µg/m³</span>
               </div>
             </div>
           </div>
-          <div className="mt-2 text-sm font-bold">
+          <div className="mt-2 font-mono text-sm font-bold">
             {t("plan.totalReduction")}:{" "}
             <span data-testid="total-reduction-pct">{impact.total_exposure_reduction_pct}%</span>{" "}
             <span className="text-xs font-normal">
-              (Range: {impact.exposure_reduction_range_pct[0]}%–
+              ({impact.exposure_reduction_range_pct[0]}%–
               {impact.exposure_reduction_range_pct[1]}%)
             </span>
           </div>
@@ -95,50 +102,47 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
             formula={impact.exposure_formula}
             assumptions={impact.exposure_assumptions}
             confidence={impact.confidence}
+            darkMode={darkMode}
             severeMode={severeMode}
           />
         </div>
 
         {/* 2. Room Filtration & CADR Sizing + Indoor Plants Myth Note */}
-        <div
-          className={`p-4 rounded-xl border ${
-            severeMode ? "bg-slate-950 border-slate-700" : "bg-slate-50 border-slate-200"
-          }`}
-        >
-          <h3 className="text-sm font-extrabold uppercase tracking-wide">{t("plan.cadrTitle")}</h3>
-          <div className="mt-2 text-sm space-y-1">
+        <div className="p-5">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
+            {t("plan.cadrTitle")}
+          </h3>
+          <div className="mt-2 font-mono text-sm space-y-1">
             <div>
-              Target CADR ({plan.profile.room_area_sqft} sq ft room):{" "}
+              Required CADR ({plan.profile.room_area_sqft} sq ft):{" "}
               <strong data-testid="recommended-cadr">{impact.recommended_cadr_m3h} m³/h</strong>
             </div>
             <div>
-              Filtration Air Changes/Hour: <strong>{impact.room_ach_with_filtration} ACH</strong>
+              Filtration Turnover: <strong>{impact.room_ach_with_filtration} ACH</strong>
             </div>
           </div>
           <p
             data-testid="indoor-plant-myth-note"
-            className={`mt-2.5 p-2.5 rounded-lg text-xs font-semibold border ${
+            className={`mt-3 p-3 text-xs font-medium border ${
               severeMode
-                ? "bg-slate-900 border-amber-400 text-amber-200"
-                : "bg-amber-50 border-amber-300 text-amber-950"
+                ? "bg-slate-950 border-yellow-400 text-yellow-200"
+                : darkMode
+                  ? "bg-night border-amber-500/60 text-amber-200"
+                  : "bg-paper-warm border-ink text-ink"
             }`}
           >
-            🌱 {plan.indoor_plant_myth_note}
+            {plan.indoor_plant_myth_note}
           </p>
         </div>
 
         {/* 3. Weekly Low-Emission Transport & Communication Heuristic */}
-        <div
-          className={`p-4 rounded-xl border ${
-            severeMode ? "bg-slate-950 border-slate-700" : "bg-slate-50 border-slate-200"
-          }`}
-        >
-          <h3 className="text-sm font-extrabold uppercase tracking-wide">
+        <div className="p-5">
+          <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
             {t("plan.transportTitle")}
           </h3>
-          <div className="mt-2 text-sm space-y-1">
+          <div className="mt-2 font-mono text-sm space-y-1">
             <div>
-              Shift:{" "}
+              Mode Shift:{" "}
               <strong className="uppercase">
                 {impact.transport_impact.from_mode} → {impact.transport_impact.to_mode}
               </strong>{" "}
@@ -149,27 +153,26 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
               <strong data-testid="co2-avoided-kg">
                 {impact.transport_impact.co2_avoided_kg_per_week} kg/week
               </strong>{" "}
-              • PM2.5 Avoided:{" "}
-              <strong>{impact.transport_impact.pm25_avoided_g_per_week} g/week</strong>
+              • PM2.5: <strong>{impact.transport_impact.pm25_avoided_g_per_week} g/week</strong>
             </div>
           </div>
 
           <div
-            className={`mt-2.5 p-2.5 rounded-lg border text-xs ${
+            className={`mt-3 p-2.5 border text-xs ${
               severeMode
-                ? "bg-slate-900 border-slate-600 text-slate-200"
-                : "bg-white border-slate-200 text-slate-700"
+                ? "bg-slate-950 border-slate-600 text-slate-200"
+                : darkMode
+                  ? "bg-night border-night-border text-night-muted"
+                  : "bg-paper border-paper-border text-ink-muted"
             }`}
           >
-            <div className="font-bold">{t("plan.heuristicTitle")}:</div>
-            <div className="mt-0.5">
+            <div className="font-mono font-bold uppercase">{t("plan.heuristicTitle")}:</div>
+            <div className="mt-0.5 font-mono">
               {impact.cigarette_heuristic.baseline_cigarettes_per_day} →{" "}
-              <strong>{impact.cigarette_heuristic.post_plan_cigarettes_per_day}</strong>{" "}
-              cigarette-eq/day ({impact.cigarette_heuristic.cigarettes_avoided_per_day} avoided)
+              <strong>{impact.cigarette_heuristic.post_plan_cigarettes_per_day}</strong> cig-eq/day
+              ({impact.cigarette_heuristic.cigarettes_avoided_per_day} avoided)
             </div>
-            <p className="mt-1 text-[11px] opacity-85">
-              {impact.cigarette_heuristic.heuristic_disclaimer}
-            </p>
+            <p className="mt-1 text-[11px]">{impact.cigarette_heuristic.heuristic_disclaimer}</p>
           </div>
 
           <ImpactExplanationDrawer
@@ -178,17 +181,18 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
             assumptions={impact.transport_impact.assumptions}
             confidence={impact.transport_impact.confidence}
             citation={impact.transport_impact.citation}
+            darkMode={darkMode}
             severeMode={severeMode}
           />
         </div>
       </div>
 
-      {/* Time-of-day filter tabs (hidden in Severe Mode where top 3 are shown) */}
+      {/* Time-of-day filter tabs */}
       {!severeMode && (
         <div
           role="tablist"
-          aria-label="Filter actions by time of day"
-          className="flex flex-wrap gap-2"
+          aria-label="Filter timetable by time of day"
+          className="flex flex-wrap gap-1.5"
         >
           {TIME_SLOTS.map((slot) => {
             const active = selectedSlot === slot;
@@ -200,10 +204,14 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedSlot(slot)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
+                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase border transition ${
                   active
-                    ? "bg-teal-800 text-white border-teal-800"
-                    : "bg-slate-100 text-slate-800 border-slate-300 hover:bg-slate-200"
+                    ? darkMode
+                      ? "bg-teal-400 text-slate-950 border-teal-400"
+                      : "bg-ink text-paper border-ink"
+                    : darkMode
+                      ? "bg-night text-night-text border-night-border hover:bg-slate-800"
+                      : "bg-paper text-ink border-ink/50 hover:bg-paper-warm"
                 }`}
               >
                 {label}
@@ -213,59 +221,79 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
         </div>
       )}
 
-      {/* Action Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="plan-actions-grid">
-        {displayedActions.map((act) => (
+      {/* Editorial Morning -> Night Timeline with Left/Right Margin Impact Annotations */}
+      <div
+        data-testid="plan-actions-grid"
+        className="border-t-2 border-current divide-y-2 divide-current/25"
+      >
+        {displayedActions.map((act, index) => (
           <article
             key={act.action_id}
             data-testid={`action-card-${act.action_id}`}
-            className={`p-5 rounded-xl border flex flex-col justify-between ${
-              severeMode
-                ? "bg-slate-950 border-yellow-400 text-white"
-                : "bg-slate-50 border-slate-200 text-slate-900"
-            }`}
+            className="py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
           >
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                <span
-                  className={`px-2.5 py-1 rounded-md uppercase ${
-                    severeMode ? "bg-yellow-400 text-slate-950" : "bg-teal-100 text-teal-950"
-                  }`}
-                >
-                  {t(`plan.slots.${act.time_of_day}`)} •{" "}
-                  {t(`plan.categories.${act.action_category}`)}
-                </span>
-                <span className="px-2.5 py-1 rounded-md border border-slate-400">
-                  {act.cost_inr_band} • Effort: {act.effort.toUpperCase()}
-                </span>
+            {/* Left Margin: Chronological Timetable Spine */}
+            <div className="lg:col-span-3 space-y-1">
+              <div className="font-mono text-xs font-bold uppercase tracking-widest opacity-75">
+                ENTRY 0{index + 1} • {SLOT_CLOCK_LABELS[act.time_of_day]}
               </div>
-
-              <h3 className="mt-3 text-base md:text-lg font-extrabold">{act.title}</h3>
-              <p className={`mt-1.5 text-sm ${severeMode ? "text-slate-200" : "text-slate-700"}`}>
-                {act.why}
-              </p>
-
-              <div className="mt-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider opacity-80">
-                  {t("plan.stepsHeading")}:
-                </h4>
-                <ul className="mt-1 list-disc list-inside text-sm space-y-1">
-                  {(simpleMode ? act.steps.slice(0, 2) : act.steps).map((step, idx) => (
-                    <li key={idx}>{step}</li>
-                  ))}
-                </ul>
+              <div className="font-serif text-lg font-bold uppercase">
+                {t(`plan.slots.${act.time_of_day}`)}
+              </div>
+              <div
+                className={`inline-block px-2 py-0.5 text-[11px] font-mono font-bold uppercase border ${
+                  severeMode
+                    ? "border-yellow-400 bg-yellow-400 text-slate-950"
+                    : darkMode
+                      ? "border-teal-400 text-teal-300"
+                      : "border-ink bg-paper-warm text-ink"
+                }`}
+              >
+                {t(`plan.categories.${act.action_category}`)}
+              </div>
+              <div className="text-xs font-mono pt-1">
+                Cost: <strong>{act.cost_inr_band}</strong> • Effort:{" "}
+                <strong className="uppercase">{act.effort}</strong>
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-300/60">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-xs font-bold uppercase">Direct Impact:</span>
-                <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
-                  -{act.impact.reduction_pct}% ({act.impact.baseline_value} →{" "}
-                  {act.impact.post_action_value} {act.impact.unit})
-                </span>
+            {/* Center Column: Field Guide Narrative & Steps */}
+            <div className="lg:col-span-5 space-y-2.5">
+              <h3 className="font-serif text-lg md:text-xl font-bold leading-snug">{act.title}</h3>
+              <p className="text-sm leading-relaxed">{act.why}</p>
+
+              <div className="pt-1">
+                <h4 className="text-xs font-mono font-bold uppercase tracking-wider opacity-80">
+                  {t("plan.stepsHeading")}:
+                </h4>
+                <ol className="mt-1.5 list-decimal list-inside text-sm space-y-1">
+                  {(simpleMode ? act.steps.slice(0, 2) : act.steps).map((step, idx) => (
+                    <li key={idx}>{step}</li>
+                  ))}
+                </ol>
               </div>
-              {!simpleMode && <p className="mt-1 text-xs opacity-80">{act.evidence_note}</p>}
+            </div>
+
+            {/* Right Margin Annotation: Big Monospace Impact Figure & Disclosure */}
+            <div
+              className={`lg:col-span-4 p-4 border-l-4 ${
+                severeMode
+                  ? "bg-slate-950 border-yellow-400"
+                  : darkMode
+                    ? "bg-night border-teal-400"
+                    : "bg-paper-warm border-verdigris"
+              }`}
+            >
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider opacity-80">
+                MEASURED MARGIN IMPACT
+              </div>
+              <div className="mt-1 font-mono text-3xl font-extrabold tracking-tight">
+                -{act.impact.reduction_pct}%
+              </div>
+              <div className="font-mono text-xs font-bold mt-0.5">
+                {act.impact.baseline_value} → {act.impact.post_action_value} {act.impact.unit}
+              </div>
+              {!simpleMode && <p className="mt-1.5 text-xs opacity-85">{act.evidence_note}</p>}
 
               <ImpactExplanationDrawer
                 id={act.action_id}
@@ -273,6 +301,7 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({ plan, severeMode, 
                 assumptions={act.impact.assumptions}
                 confidence={act.impact.confidence}
                 citation={act.impact.citation}
+                darkMode={darkMode}
                 severeMode={severeMode}
               />
             </div>

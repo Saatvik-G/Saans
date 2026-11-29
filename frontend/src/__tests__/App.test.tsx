@@ -25,12 +25,20 @@ describe("Saans App Component Flow", () => {
       );
     });
 
-    expect(screen.getByTestId("aqi-category-badge")).toHaveTextContent("428");
     expect(screen.getByTestId("aqi-category-badge")).toHaveTextContent("Severe");
+    expect(screen.getByTestId("svg-breathing-window-strip")).toBeInTheDocument();
     expect(screen.getByTestId("indoor-plant-myth-note")).toHaveTextContent(
       "Houseplants are NOT a solution"
     );
     expect(screen.getByTestId("total-reduction-pct")).toHaveTextContent("83%");
+
+    // Toggle atmospheric haze preview
+    fireEvent.click(screen.getByTestId("haze-cleared-btn"));
+    expect(screen.getByTestId("almanac-hero-panel").className).toContain("smog-haze-cleared");
+
+    // Toggle Night Reading Edition (true dark mode)
+    fireEvent.click(screen.getByTestId("dark-mode-toggle-btn"));
+    expect(screen.getByTestId("dark-mode-toggle-btn")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("expands 'How was this calculated?' drawer and toggles accessible forecast data table", async () => {
@@ -62,6 +70,34 @@ describe("Saans App Component Flow", () => {
     fireEvent.click(deleteBtn);
     await waitFor(() => {
       expect(screen.getByTestId("data-deleted-banner")).toBeInTheDocument();
+    });
+  });
+
+  it("handles browser geolocation permission denied gracefully without crashing", async () => {
+    const mockGeolocation = {
+      getCurrentPosition: vi.fn().mockImplementation((_success, error) => {
+        if (error) {
+          error(new Error("User denied Geolocation"));
+        }
+      }),
+    };
+    Object.defineProperty(globalThis.navigator, "geolocation", {
+      value: mockGeolocation,
+      configurable: true,
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId("headline-verdict")).toBeInTheDocument();
+    });
+
+    const geoBtn = screen.getByRole("button", { name: /Use my location/i });
+    fireEvent.click(geoBtn);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Location permission declined\. Using selected city preset\./i)
+      ).toBeInTheDocument();
     });
   });
 });

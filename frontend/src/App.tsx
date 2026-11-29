@@ -53,6 +53,7 @@ export const App: React.FC = () => {
   const { t, i18n } = useTranslation();
 
   const [language, setLanguage] = useState<SupportedLanguage>("en");
+  const [darkMode, setDarkMode] = useState(false);
   const [severeMode, setSevereMode] = useState(false);
   const [simpleMode, setSimpleMode] = useState(false);
 
@@ -111,6 +112,22 @@ export const App: React.FC = () => {
     void loadAllData(location, profile, nextLang, householdsCount);
   };
 
+  const handleToggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      if (next) setSevereMode(false);
+      return next;
+    });
+  };
+
+  const handleToggleSevereMode = () => {
+    setSevereMode((prev) => {
+      const next = !prev;
+      if (next) setDarkMode(false);
+      return next;
+    });
+  };
+
   const handleSelectLocation = (newLoc: CoarseLocation) => {
     const updatedProf = { ...profile, city: newLoc.city };
     setLocation(newLoc);
@@ -156,18 +173,21 @@ export const App: React.FC = () => {
     setTimeout(() => setDataDeletedMessage(null), 6000);
   };
 
+  const themeClass = severeMode
+    ? "severe-contrast-mode bg-slate-950 text-white"
+    : darkMode
+      ? "dark-almanac-mode dark bg-night text-night-text"
+      : "bg-paper text-ink";
+
   return (
-    <div
-      lang={language}
-      className={`min-h-screen flex flex-col ${
-        severeMode ? "severe-contrast-mode bg-slate-950 text-white" : "bg-slate-50 text-slate-900"
-      }`}
-    >
+    <div lang={language} className={`min-h-screen flex flex-col ${themeClass}`}>
       <Header
         language={language}
         onToggleLanguage={handleToggleLanguage}
+        darkMode={darkMode}
+        onToggleDarkMode={handleToggleDarkMode}
         severeMode={severeMode}
-        onToggleSevereMode={() => setSevereMode((prev) => !prev)}
+        onToggleSevereMode={handleToggleSevereMode}
         simpleMode={simpleMode}
         onToggleSimpleMode={() => setSimpleMode((prev) => !prev)}
         onDeleteData={() => void handleDeleteData()}
@@ -178,6 +198,7 @@ export const App: React.FC = () => {
         isOffline={isOffline}
         dataDeletedMessage={dataDeletedMessage}
         emergencyCard={plan?.emergency_card ?? null}
+        darkMode={darkMode}
         severeMode={severeMode}
       />
 
@@ -185,6 +206,7 @@ export const App: React.FC = () => {
         <LocationSelector
           currentLocation={location}
           onSelectLocation={handleSelectLocation}
+          darkMode={darkMode}
           severeMode={severeMode}
         />
 
@@ -192,10 +214,10 @@ export const App: React.FC = () => {
           <div
             role="status"
             aria-live="polite"
-            className="p-8 rounded-2xl border border-slate-200 bg-white text-center space-y-3"
+            className="p-8 border-2 border-current text-center space-y-3 font-mono"
           >
             <div className="text-base font-bold">
-              Loading live air quality snapshot & deterministic impact calculations...
+              Reading air quality dispatch & computing mass-balance filtration math...
             </div>
           </div>
         ) : (
@@ -204,6 +226,9 @@ export const App: React.FC = () => {
               <AirSnapshotCard
                 snapshot={plan.snapshot}
                 headlineVerdict={plan.headline_verdict}
+                totalReductionPct={plan.impact_summary.total_exposure_reduction_pct}
+                postPlanPm25={plan.impact_summary.post_plan_pm25_exposure_ugm3}
+                darkMode={darkMode}
                 severeMode={severeMode}
               />
 
@@ -213,15 +238,22 @@ export const App: React.FC = () => {
                 onRecalculate={handleRecalculatePlan}
                 onSaveProfile={() => void handleSaveProfile()}
                 profileSavedNote={profileSavedNote}
+                darkMode={darkMode}
                 severeMode={severeMode}
               />
 
-              <DailyPlanView plan={plan} severeMode={severeMode} simpleMode={simpleMode} />
+              <DailyPlanView
+                plan={plan}
+                darkMode={darkMode}
+                severeMode={severeMode}
+                simpleMode={simpleMode}
+              />
 
               <AskSaansChat
                 location={location}
                 profile={profile}
                 language={language}
+                darkMode={darkMode}
                 severeMode={severeMode}
               />
 
@@ -230,6 +262,7 @@ export const App: React.FC = () => {
                   brief={communityBrief}
                   householdsCount={householdsCount}
                   onChangeHouseholdsCount={(c) => void handleChangeHouseholdsCount(c)}
+                  darkMode={darkMode}
                   severeMode={severeMode}
                 />
               )}
@@ -239,16 +272,18 @@ export const App: React.FC = () => {
       </main>
 
       <footer
-        className={`border-t py-6 px-4 text-xs ${
+        className={`border-t-2 py-6 px-4 text-xs font-mono ${
           severeMode
-            ? "bg-slate-950 border-slate-800 text-slate-300"
-            : "bg-white border-slate-200 text-slate-600"
+            ? "bg-slate-950 border-yellow-400 text-slate-300"
+            : darkMode
+              ? "bg-night-surface border-night-border text-night-muted"
+              : "bg-paper-warm border-ink text-ink-muted"
         }`}
       >
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <strong>Saans ("breath")</strong> — Breathe smarter through smog season. Powered by
-            Deterministic Impact Engine & Google Gemini 2.5 Flash.
+            <strong>Saans ("breath")</strong> — Breathe smarter through smog season. Citizen
+            Air-Quality Field Almanac & Deterministic Impact Engine.
           </div>
           <div>WCAG 2.2 AA Accessible • Coordinates rounded to 2 decimals (~1.1 km)</div>
         </div>

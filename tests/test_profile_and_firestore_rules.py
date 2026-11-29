@@ -147,6 +147,26 @@ async def test_firestore_mock_get_save_delete_and_ttl_expiry() -> None:
     res_del = await repo.delete_profile("live_uid_1", is_demo_auth=False)
     assert res_del.deleted is True
 
+    # 5. Firestore mid-operation failure (unavailable/503) falls back cleanly to in-memory store
+    mock_doc_ref.get.side_effect = RuntimeError("Firestore 503 Unavailable")
+    mock_doc_ref.set.side_effect = RuntimeError("Firestore 503 Unavailable")
+    mock_doc_ref.delete.side_effect = RuntimeError("Firestore 503 Unavailable")
+
+    fallback_save = await repo.save_profile(
+        "live_uid_1",
+        HouseholdProfile(city="Kolkata"),
+        is_demo_auth=False,
+    )
+    assert fallback_save.storage_backend == "in-memory-ttl"
+    assert fallback_save.demo_mode is True
+
+    fallback_get = await repo.get_profile("live_uid_1", is_demo_auth=False)
+    assert fallback_get.profile.city == "Kolkata"
+    assert fallback_get.storage_backend == "in-memory-ttl"
+
+    fallback_del = await repo.delete_profile("live_uid_1", is_demo_auth=False)
+    assert fallback_del.deleted is True
+
 
 def test_secret_manager_and_city_resolution_helpers() -> None:
     assert _fetch_secret_from_gcp("", "GEMINI_API_KEY") is None

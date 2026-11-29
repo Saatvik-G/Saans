@@ -8,6 +8,7 @@ interface HouseholdProfileFormProps {
   onRecalculate: () => void;
   onSaveProfile: () => void;
   profileSavedNote: string | null;
+  darkMode: boolean;
   severeMode: boolean;
 }
 
@@ -17,6 +18,7 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
   onRecalculate,
   onSaveProfile,
   profileSavedNote,
+  darkMode,
   severeMode,
 }) => {
   const { t } = useTranslation();
@@ -28,24 +30,30 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
     });
   };
 
+  const inputClass = `w-full min-h-[44px] px-3 py-2 border text-sm font-mono ${
+    severeMode
+      ? "bg-slate-950 border-slate-500 text-white"
+      : darkMode
+        ? "bg-night border-night-border text-night-text"
+        : "bg-paper border-ink text-ink"
+  }`;
+
   return (
     <section
       aria-labelledby="profile-form-heading"
-      className={`p-6 rounded-2xl border shadow-sm ${
+      className={`p-6 border-2 ${
         severeMode
-          ? "bg-slate-900 border-slate-700 text-white"
-          : "bg-white border-slate-200 text-slate-900"
+          ? "bg-slate-900 border-yellow-400 text-white"
+          : darkMode
+            ? "bg-night-surface border-night-border text-night-text"
+            : "bg-paper-card border-ink text-ink"
       }`}
     >
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-        <div>
-          <h2 id="profile-form-heading" className="text-lg font-bold">
-            🏠 {t("profile.heading")}
-          </h2>
-          <p className={`text-xs mt-0.5 ${severeMode ? "text-slate-300" : "text-slate-600"}`}>
-            {t("profile.subheading")}
-          </p>
-        </div>
+      <div className="border-b pb-3 border-current/20">
+        <h2 id="profile-form-heading" className="font-serif text-lg md:text-xl font-bold">
+          {t("profile.heading")}
+        </h2>
+        <p className="text-xs mt-0.5 opacity-85">{t("profile.subheading")}</p>
       </div>
 
       <form
@@ -55,9 +63,12 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
         }}
         className="mt-4 space-y-4"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label htmlFor="input-household-size" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="input-household-size"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.householdSize")}
             </label>
             <input
@@ -72,27 +83,22 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
                   Math.max(1, Math.min(25, Number(e.target.value) || 1))
                 )
               }
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label htmlFor="select-commute-mode" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="select-commute-mode"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.commuteMode")}
             </label>
             <select
               id="select-commute-mode"
               value={profile.commute_mode}
               onChange={(e) => updateField("commute_mode", e.target.value as CommuteMode)}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             >
               <option value="two_wheeler">{t("profile.modes.two_wheeler")}</option>
               <option value="car">{t("profile.modes.car")}</option>
@@ -103,7 +109,10 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           </div>
 
           <div>
-            <label htmlFor="input-room-area" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="input-room-area"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.roomArea")}
             </label>
             <input
@@ -119,27 +128,22 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
                   Math.max(50, Math.min(2000, Number(e.target.value) || 150))
                 )
               }
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label htmlFor="select-budget-band" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="select-budget-band"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.budgetBand")}
             </label>
             <select
               id="select-budget-band"
               value={profile.budget_band}
               onChange={(e) => updateField("budget_band", e.target.value as BudgetBand)}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             >
               <option value="zero">{t("profile.budgets.zero")}</option>
               <option value="low">{t("profile.budgets.low")}</option>
@@ -148,18 +152,17 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           </div>
 
           <div>
-            <label htmlFor="select-cooking-fuel" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="select-cooking-fuel"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.cookingFuel")}
             </label>
             <select
               id="select-cooking-fuel"
               value={profile.cooking_fuel}
               onChange={(e) => updateField("cooking_fuel", e.target.value as CookingFuel)}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             >
               <option value="lpg">{t("profile.fuels.lpg")}</option>
               <option value="induction">{t("profile.fuels.induction")}</option>
@@ -168,7 +171,10 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           </div>
 
           <div>
-            <label htmlFor="input-commute-km" className="block text-xs font-bold mb-1">
+            <label
+              htmlFor="input-commute-km"
+              className="block text-xs font-mono uppercase font-bold mb-1"
+            >
               {t("profile.commuteKm")}
             </label>
             <input
@@ -183,78 +189,74 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
                   Math.max(0, Math.min(200, Number(e.target.value) || 0))
                 )
               }
-              className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-sm ${
-                severeMode
-                  ? "bg-slate-950 border-slate-600 text-white"
-                  : "bg-white border-slate-300"
-              }`}
+              className={inputClass}
             />
           </div>
         </div>
 
         {/* Accessible Coarse Checkboxes (min 44px touch targets) */}
         <fieldset className="pt-2">
-          <legend className="text-xs font-bold uppercase tracking-wider opacity-80 mb-2">
+          <legend className="text-xs font-mono font-bold uppercase tracking-wider opacity-80 mb-2">
             Household Context Flags
           </legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.has_children_under_5}
                 onChange={(e) => updateField("has_children_under_5", e.target.checked)}
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.childrenUnder5")}</span>
             </label>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.has_elderly}
                 onChange={(e) => updateField("has_elderly", e.target.checked)}
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.elderly")}</span>
             </label>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.has_sensitive_member}
                 onChange={(e) => updateField("has_sensitive_member", e.target.checked)}
                 data-testid="checkbox-sensitive-group"
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.sensitiveGroup")}</span>
             </label>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.has_purifier}
                 onChange={(e) => updateField("has_purifier", e.target.checked)}
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.hasPurifier")}</span>
             </label>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.windows_sealed}
                 onChange={(e) => updateField("windows_sealed", e.target.checked)}
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.windowsSealed")}</span>
             </label>
 
-            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 cursor-pointer text-sm">
+            <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 border border-current/40 cursor-pointer text-sm">
               <input
                 type="checkbox"
                 checked={profile.can_work_from_home}
                 onChange={(e) => updateField("can_work_from_home", e.target.checked)}
-                className="w-5 h-5 accent-teal-700"
+                className="w-5 h-5 accent-verdigris shrink-0"
               />
               <span>{t("profile.canWfh")}</span>
             </label>
@@ -265,29 +267,33 @@ export const HouseholdProfileForm: React.FC<HouseholdProfileFormProps> = ({
           <button
             type="submit"
             data-testid="recalculate-plan-btn"
-            className={`min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold transition ${
+            className={`min-h-[44px] px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
               severeMode
-                ? "bg-yellow-400 text-slate-950 hover:bg-yellow-300"
-                : "bg-teal-800 text-white hover:bg-teal-900"
+                ? "bg-yellow-400 text-slate-950 border-yellow-400 hover:bg-yellow-300"
+                : darkMode
+                  ? "bg-teal-400 text-slate-950 border-teal-400 hover:bg-teal-300"
+                  : "bg-ink text-paper border-ink hover:bg-ink-muted"
             }`}
           >
-            ⚡ {t("profile.updatePlanBtn")}
+            {t("profile.updatePlanBtn")}
           </button>
 
           <button
             type="button"
             onClick={onSaveProfile}
-            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold border transition ${
+            className={`min-h-[44px] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border transition ${
               severeMode
                 ? "border-slate-500 bg-slate-800 text-white hover:bg-slate-700"
-                : "border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200"
+                : darkMode
+                  ? "border-night-border bg-night text-night-text hover:bg-slate-800"
+                  : "border-ink bg-paper text-ink hover:bg-paper-warm"
             }`}
           >
-            💾 {t("profile.saveProfileBtn")}
+            {t("profile.saveProfileBtn")}
           </button>
 
           {profileSavedNote && (
-            <span role="status" className="text-xs font-semibold text-emerald-700">
+            <span role="status" className="text-xs font-mono font-bold">
               {profileSavedNote}
             </span>
           )}

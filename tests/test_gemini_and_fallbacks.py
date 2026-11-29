@@ -180,3 +180,92 @@ async def test_gemini_structured_plan_merge_with_mock_sdk() -> None:
         ):
             stream_chunks.append(tok)
         assert len(stream_chunks) >= 1
+
+
+@pytest.mark.asyncio
+async def test_gemini_invalid_json_and_out_of_payload_numbers_retry_then_fallback() -> None:
+    """Explicit failure path: Gemini returns invalid JSON on attempt 1 and hallucinated numbers on attempt 2 -> falls back to deterministic template."""
+    from backend.app.models.domain import ActionCategory, EffortLevel, TimeOfDaySlot
+    from backend.app.services.gemini_service import (
+        _LLMGeneratedAction,
+        _LLMGeneratedPlanPayload,
+    )
+
+    settings = Settings(gemini_api_key="mock-live-key")
+    cache = AsyncTTLCache[PersonalizedPlanResponse](ttl_seconds=60.0)
+    service = GeminiPlannerService(settings=settings, plan_cache=cache)
+    snap = build_demo_snapshot(28.61, 77.21, "Delhi")
+    prof = HouseholdProfile(city="Delhi")
+
+    hallucinated_payload = _LLMGeneratedPlanPayload(
+        headline_verdict="Today's AQI in Delhi is 428. Special filter cuts PM2.5 by 99.4% to 1.7 µg/m³.",
+        indoor_plant_myth_note="Indoor plants are NOT a solution for PM2.5 smog.",
+        actions=[
+            _LLMGeneratedAction(
+                action_id=f"act-{i}",
+                metric_id="window_sealing_and_wet_mop",
+                title="Seal windows",
+                why="Cuts pollution by 99.4%.",
+                steps=["Close windows.", "Wet-mop floors."],
+                effort=EffortLevel.LOW,
+                cost_inr_band="₹0",
+                time_of_day=TimeOfDaySlot.MORNING,
+                action_category=ActionCategory.INDOOR_AIR_HACK,
+                evidence_note="Study.",
+            )
+            for i in range(6)
+        ],
+    )
+
+    call_idx = 0
+
+    def _flaky_generate(*_a: object, **_kw: object) -> object:
+        nonlocal call_idx
+        call_idx += 1
+        if call_idx == 1:
+            return type("MockResp", (), {"text": "{corrupted_json: true"})()
+        return type("MockResp", (), {"text": hallucinated_payload.model_dump_json()})()
+
+    mock_client = type(
+        "MockClient",
+        (),
+        {"models": type("MockModels", (), {"generate_content": _flaky_generate})()},
+    )()
+
+    with patch("google.genai.Client", return_value=mock_client):
+        plan = await service.generate_personalized_plan(snap, prof, SupportedLanguage.EN)
+        assert call_idx == 2
+        assert plan.generation_source == "deterministic-fallback"
+        assert "99.4%" not in plan.headline_verdict
+
+
+@pytest.mark.asyncio
+async def test_gemini_streaming_chat_timeout_falls_back_to_deterministic_answer() -> None:
+    """Explicit failure path: Gemini chat throws TimeoutError -> streams deterministic grounded answer."""
+    settings = Settings(gemini_api_key="mock-live-key")
+    cache = AsyncTTLCache[PersonalizedPlanResponse](ttl_seconds=60.0)
+    service = GeminiPlannerService(settings=settings, plan_cache=cache)
+    snap = build_demo_snapshot(28.61, 77.21, "Delhi")
+    prof = HouseholdProfile(city="Delhi", room_area_sqft=150.0)
+
+    def _timeout_generate(*_a: object, **_kw: object) -> object:
+        raise TimeoutError("Gemini API timed out")
+
+    mock_client = type(
+        "MockClient",
+        (),
+        {"models": type("MockModels", (), {"generate_content": _timeout_generate})()},
+    )()
+
+    with patch("google.genai.Client", return_value=mock_client):
+        chunks: list[str] = []
+        async for tok in service.stream_chat_answer(
+            "Can my 3-year-old play outside today?",
+            snap,
+            prof,
+            SupportedLanguage.EN,
+        ):
+            chunks.append(tok)
+        full = "".join(chunks)
+        assert "13:00" in full
+        assert "428" in full

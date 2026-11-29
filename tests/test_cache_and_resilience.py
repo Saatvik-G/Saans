@@ -131,3 +131,30 @@ async def test_air_service_live_google_air_quality_and_geocoding_mock() -> None:
     assert snap.location.lat == 28.63
 
     await http_client.close()
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_air_service_429_and_500_upstream_failure_falls_back_to_demo_mode() -> None:
+    """Explicit failure path: Google Air Quality API & Geocoding API return 429/500 -> graceful demo fallback."""
+    respx.post(GOOGLE_AQ_CURRENT_URL).mock(return_value=httpx.Response(429))
+    respx.get(GOOGLE_GEOCODE_URL).mock(return_value=httpx.Response(500))
+
+    settings = Settings(
+        google_air_quality_api_key="live-aq-key",
+        google_maps_api_key="live-maps-key",
+    )
+    http_client = ResilientHttpClient(max_retries=0)
+    cache = AsyncTTLCache[AirQualitySnapshot](ttl_seconds=60.0)
+    service = AirQualityService(settings=settings, http_client=http_client, cache=cache)
+
+    loc_resp = await service.search_locations("Lucknow")
+    assert loc_resp.demo_mode is True
+    assert loc_resp.results[0].name == "Lucknow"
+
+    snap, _etag = await service.get_air_snapshot(26.85, 80.95, "Lucknow")
+    assert snap.demo_mode is True
+    assert snap.aqi == 336
+    assert snap.location.city == "Lucknow"
+
+    await http_client.close()

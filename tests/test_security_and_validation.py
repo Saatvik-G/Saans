@@ -17,6 +17,9 @@ def test_security_headers_present_on_all_responses(client: TestClient) -> None:
     assert "geolocation=(self)" in headers["permissions-policy"]
     assert "max-age=63072000" in headers["strict-transport-security"]
     assert "default-src 'self'" in headers["content-security-policy"]
+    assert "style-src 'self'" in headers["content-security-policy"]
+    assert "unsafe-inline" not in headers["content-security-policy"]
+    assert "unsafe-eval" not in headers["content-security-policy"]
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
     assert "x-request-id" in headers
 

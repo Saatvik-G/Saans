@@ -6,6 +6,7 @@ interface ForecastChartProps {
   hourlyForecast: HourlyForecastPoint[];
   bestWindow: TimeWindowRecommendation;
   worstWindow: TimeWindowRecommendation;
+  darkMode: boolean;
   severeMode: boolean;
 }
 
@@ -13,23 +14,29 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
   hourlyForecast,
   bestWindow,
   worstWindow,
+  darkMode,
   severeMode,
 }) => {
   const { t } = useTranslation();
   const [showTable, setShowTable] = useState(false);
 
   const maxPm25 = Math.max(...hourlyForecast.map((h) => h.pm25_ugm3), 100);
+  const svgWidth = 720;
+  const svgHeight = 175;
+  const plotBottom = 135;
+  const plotTop = 22;
+  const plotHeight = plotBottom - plotTop;
+  const colWidth = svgWidth / 24;
 
   return (
-    <div className="pt-2">
+    <div className="pt-3 border-t border-current/20">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div>
-          <h3 className="text-base font-bold">{t("snapshot.forecastHeading")}</h3>
-          <p className={`text-xs ${severeMode ? "text-slate-300" : "text-slate-600"}`}>
-            Lowest outdoor PM2.5 between {bestWindow.start_hour} and {bestWindow.end_hour} (
-            {bestWindow.average_pm25_ugm3} µg/m³); peak inversion trap between{" "}
-            {worstWindow.start_hour} and {worstWindow.end_hour} ({worstWindow.average_pm25_ugm3}{" "}
-            µg/m³).
+          <h3 className="font-serif text-base font-bold">{t("snapshot.forecastHeading")}</h3>
+          <p className="text-xs opacity-85">
+            Afternoon solar mixing window: {bestWindow.start_hour}–{bestWindow.end_hour} (
+            {bestWindow.average_pm25_ugm3} µg/m³) • Morning thermal inversion trap:{" "}
+            {worstWindow.start_hour}–{worstWindow.end_hour} ({worstWindow.average_pm25_ugm3} µg/m³).
           </p>
         </div>
 
@@ -38,80 +45,210 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
           onClick={() => setShowTable((prev) => !prev)}
           aria-expanded={showTable}
           data-testid="toggle-forecast-table-btn"
-          className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
+          className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider border-2 transition ${
             severeMode
               ? "border-yellow-400 bg-slate-800 text-yellow-300 hover:bg-slate-700"
-              : "border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200"
+              : darkMode
+                ? "border-night-border bg-night text-night-text hover:bg-slate-800"
+                : "border-ink bg-paper text-ink hover:bg-paper-warm"
           }`}
         >
-          📊 {showTable ? t("snapshot.hideDataTable") : t("snapshot.showDataTable")}
+          {showTable ? t("snapshot.hideDataTable") : t("snapshot.showDataTable")}
         </button>
       </div>
 
       {!showTable ? (
         <div
-          role="img"
-          aria-label={`24-hour PM2.5 bar chart. Best outdoor window is ${bestWindow.start_hour} to ${bestWindow.end_hour} at ${bestWindow.average_pm25_ugm3} micrograms per cubic meter. Worst smog window is ${worstWindow.start_hour} to ${worstWindow.end_hour} at ${worstWindow.average_pm25_ugm3} micrograms per cubic meter.`}
-          className={`p-4 rounded-xl border ${
-            severeMode ? "bg-slate-950 border-slate-700" : "bg-slate-50 border-slate-200"
+          className={`p-3 border ${
+            severeMode
+              ? "bg-slate-950 border-yellow-400"
+              : darkMode
+                ? "bg-night border-night-border"
+                : "bg-paper border-ink"
           }`}
         >
-          <div className="grid grid-cols-12 sm:grid-cols-24 gap-1.5 items-end h-36">
+          <svg
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+            role="img"
+            aria-labelledby="svg-strip-title svg-strip-desc"
+            data-testid="svg-breathing-window-strip"
+            className="w-full h-auto overflow-visible"
+          >
+            <title id="svg-strip-title">{t("snapshot.forecastHeading")}</title>
+            <desc id="svg-strip-desc">
+              {`24-hour diurnal PM2.5 strip. Lowest PM2.5 breathing window is ${bestWindow.start_hour} to ${bestWindow.end_hour} averaging ${bestWindow.average_pm25_ugm3} micrograms per cubic meter. Highest smog inversion window is ${worstWindow.start_hour} to ${worstWindow.end_hour} averaging ${worstWindow.average_pm25_ugm3} micrograms per cubic meter.`}
+            </desc>
+
+            <defs>
+              {/* Diagonal hatch pattern for morning inversion peak (shape/pattern + color + text) */}
+              <pattern
+                id="inversion-hatch"
+                width="6"
+                height="6"
+                patternTransform="rotate(45 0 0)"
+                patternUnits="userSpaceOnUse"
+              >
+                <line
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="6"
+                  stroke={severeMode ? "#F87171" : "#881337"}
+                  strokeWidth="2.5"
+                />
+              </pattern>
+            </defs>
+
+            {/* Horizontal reference guidelines */}
+            <line
+              x1="0"
+              y1={plotTop}
+              x2={svgWidth}
+              y2={plotTop}
+              stroke="currentColor"
+              strokeOpacity="0.2"
+              strokeDasharray="3 3"
+            />
+            <line
+              x1="0"
+              y1={plotBottom}
+              x2={svgWidth}
+              y2={plotBottom}
+              stroke="currentColor"
+              strokeOpacity="0.5"
+            />
+
             {hourlyForecast.map((pt) => {
-              const heightPct = Math.max(12, Math.round((pt.pm25_ugm3 / maxPm25) * 100));
+              const x = pt.hour_index * colWidth + 3;
+              const barW = colWidth - 6;
+              const ratio = Math.min(1, Math.max(0.1, pt.pm25_ugm3 / maxPm25));
+              const barH = Math.round(ratio * plotHeight);
+              const y = plotBottom - barH;
+
               const isBest = pt.hour_index >= 13 && pt.hour_index <= 15;
               const isWorst = pt.hour_index >= 6 && pt.hour_index <= 9;
-              const barColor = severeMode
+
+              const fill = severeMode
                 ? isBest
-                  ? "bg-emerald-400"
+                  ? "#34D399"
                   : isWorst
-                    ? "bg-rose-400"
-                    : "bg-yellow-300"
-                : isBest
-                  ? "bg-emerald-700"
-                  : isWorst
-                    ? "bg-rose-700"
-                    : "bg-slate-600";
+                    ? "#FB7185"
+                    : "#FACC15"
+                : darkMode
+                  ? isBest
+                    ? "#2DD4BF"
+                    : isWorst
+                      ? "#FB7185"
+                      : "#94A3B8"
+                  : isBest
+                    ? "#1B5E4B"
+                    : isWorst
+                      ? "#881337"
+                      : "#5E645F";
 
               return (
-                <div
-                  key={pt.hour_index}
-                  className="flex flex-col items-center justify-end h-full"
-                  title={`${pt.hour_label}: PM2.5 ${pt.pm25_ugm3} µg/m³ (AQI ${pt.aqi} - ${pt.category})`}
-                >
-                  <div
-                    style={{ height: `${heightPct}%` }}
-                    className={`w-full rounded-t ${barColor} transition-all`}
+                <g key={pt.hour_index}>
+                  <title>{`${pt.hour_label}: PM2.5 ${pt.pm25_ugm3} µg/m³ (AQI ${pt.aqi} - ${pt.category})`}</title>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={barW}
+                    height={barH}
+                    fill={fill}
+                    stroke="currentColor"
+                    strokeWidth={isBest || isWorst ? "1.5" : "0.5"}
                   />
-                  <span className="mt-1 text-[10px] font-mono leading-none">
-                    {pt.hour_index % 3 === 0 ? pt.hour_label.slice(0, 2) : ""}
-                  </span>
-                </div>
+                  {isWorst && !severeMode && (
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barW}
+                      height={barH}
+                      fill="url(#inversion-hatch)"
+                      opacity="0.35"
+                    />
+                  )}
+                  {/* Top geometric marker for non-color differentiation */}
+                  {isBest && (
+                    <circle
+                      cx={x + barW / 2}
+                      cy={y - 7}
+                      r="3.5"
+                      fill={severeMode ? "#34D399" : darkMode ? "#2DD4BF" : "#1B5E4B"}
+                    />
+                  )}
+                  {isWorst && (
+                    <polygon
+                      points={`${x + barW / 2},${y - 11} ${x + barW / 2 - 4},${y - 4} ${
+                        x + barW / 2 + 4
+                      },${y - 4}`}
+                      fill={severeMode ? "#FB7185" : "#881337"}
+                    />
+                  )}
+                  {pt.hour_index % 2 === 0 && (
+                    <text
+                      x={x + barW / 2}
+                      y={plotBottom + 16}
+                      textAnchor="middle"
+                      fill="currentColor"
+                      fontSize="10"
+                      fontFamily="monospace"
+                    >
+                      {pt.hour_label.slice(0, 2)}h
+                    </text>
+                  )}
+                </g>
               );
             })}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-emerald-700 inline-block" aria-hidden="true" />
-              ☀️ Best Outdoor Window (13:00–16:00)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-rose-700 inline-block" aria-hidden="true" />
-              🛑 Smog Inversion Peak (06:00–10:00)
-            </span>
+
+            {/* Window bracket captions inside SVG */}
+            <text
+              x={8 * colWidth}
+              y={svgHeight - 4}
+              textAnchor="middle"
+              fill="currentColor"
+              fontSize="10"
+              fontFamily="monospace"
+              fontWeight="bold"
+            >
+              [▲ 06:00–10:00 INVERSION TRAP]
+            </text>
+            <text
+              x={14.5 * colWidth}
+              y={svgHeight - 4}
+              textAnchor="middle"
+              fill="currentColor"
+              fontSize="10"
+              fontFamily="monospace"
+              fontWeight="bold"
+            >
+              [● 13:00–16:00 BREATHING WINDOW]
+            </text>
+          </svg>
+
+          <div className="mt-2 pt-2 border-t border-current/15 flex flex-wrap gap-4 text-xs font-mono">
+            <span>● Circle Marker = Safest Breathing Window (13:00–16:00)</span>
+            <span>▲ Triangle + Hatch = Morning Inversion Peak (06:00–10:00)</span>
           </div>
         </div>
       ) : (
         <div
           role="region"
           aria-label={t("snapshot.tableCaption")}
-          className="rounded-xl border border-slate-300"
+          className="border-2 border-current"
         >
-          <table data-testid="forecast-data-table" className="w-full text-left text-xs md:text-sm">
+          <table
+            data-testid="forecast-data-table"
+            className="w-full text-left text-xs md:text-sm font-mono"
+          >
             <caption className="sr-only">{t("snapshot.tableCaption")}</caption>
             <thead
               className={
-                severeMode ? "bg-slate-800 text-yellow-300" : "bg-slate-100 text-slate-900"
+                severeMode
+                  ? "bg-slate-800 text-yellow-300"
+                  : darkMode
+                    ? "bg-night-surface text-night-text"
+                    : "bg-paper-warm text-ink"
               }
             >
               <tr>
@@ -132,10 +269,10 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-current/20">
               {hourlyForecast.map((pt) => (
                 <tr key={pt.hour_index}>
-                  <th scope="row" className="px-3 py-1.5 font-mono font-semibold">
+                  <th scope="row" className="px-3 py-1.5 font-semibold">
                     {pt.hour_label}
                   </th>
                   <td className="px-3 py-1.5 font-bold">{pt.aqi}</td>

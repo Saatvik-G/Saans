@@ -2,9 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Saans Almanac Serif";
+  src: url("/fonts/saans-almanac-serif.woff2") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Saans Field Sans";
+  src: url("/fonts/saans-field-sans.woff2") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Saans Metric Mono";
+  src: url("/fonts/saans-metric-mono.woff2") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    font-family: "Segoe UI", Calibri, "Saans Field Sans", "Noto Sans Devanagari", sans-serif;
+    background-color: #f6f3ec;
+    color: #161816;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -20,19 +53,42 @@
     }
   }
 
-  /* Visible keyboard focus ring for WCAG 2.2 AA compliance */
+  /* High-visibility keyboard focus ring for WCAG 2.2 AA compliance */
   :focus-visible {
-    outline: 3px solid #0f766e !important;
+    outline: 3px solid #1b5e4b !important;
     outline-offset: 2px !important;
   }
 }
 
+.dark-almanac-mode {
+  background-color: #111413 !important;
+  color: #ece9e1 !important;
+}
+
+.dark-almanac-mode :focus-visible {
+  outline: 3px solid #5eead4 !important;
+  outline-offset: 2px !important;
+}
+
 .severe-contrast-mode {
-  background-color: #020617 !important;
+  background-color: #050708 !important;
   color: #ffffff !important;
 }
 
 .severe-contrast-mode :focus-visible {
   outline: 3px solid #facc15 !important;
   outline-offset: 3px !important;
+}
+
+/* Meaningful Atmospheric Haze Overlay that visibly clears when toggling 'After Following Plan' */
+.smog-haze-layer {
+  transition: border-color 350ms ease-in-out;
+}
+
+.smog-haze-active {
+  border-style: dashed !important;
+}
+
+.smog-haze-cleared {
+  border-style: solid !important;
 }
