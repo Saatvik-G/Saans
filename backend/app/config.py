@@ -61,22 +61,25 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = Field(default=900, ge=10, le=86400)
     max_request_bytes: int = Field(default=32768, ge=1024, le=1048576)
 
+    def _resolve_single_secret(self, attr_name: str, secret_name: str) -> None:
+        """Populate a single setting attribute from Secret Manager if currently empty."""
+        if getattr(self, attr_name):
+            return
+        resolved = _fetch_secret_from_gcp(self.gcp_project_id, secret_name)
+        if resolved:
+            setattr(self, attr_name, resolved)
+
     def resolve_secrets(self) -> None:
         """Resolve secrets from Secret Manager if enabled and env vars are empty."""
         if not self.enable_secret_manager or not self.gcp_project_id:
             return
-        if not self.gemini_api_key:
-            val = _fetch_secret_from_gcp(self.gcp_project_id, "GEMINI_API_KEY")
-            if val:
-                self.gemini_api_key = val
-        if not self.google_air_quality_api_key:
-            val = _fetch_secret_from_gcp(self.gcp_project_id, "GOOGLE_AIR_QUALITY_API_KEY")
-            if val:
-                self.google_air_quality_api_key = val
-        if not self.google_maps_api_key:
-            val = _fetch_secret_from_gcp(self.gcp_project_id, "GOOGLE_MAPS_API_KEY")
-            if val:
-                self.google_maps_api_key = val
+        secret_mappings = (
+            ("gemini_api_key", "GEMINI_API_KEY"),
+            ("google_air_quality_api_key", "GOOGLE_AIR_QUALITY_API_KEY"),
+            ("google_maps_api_key", "GOOGLE_MAPS_API_KEY"),
+        )
+        for attr_name, secret_name in secret_mappings:
+            self._resolve_single_secret(attr_name, secret_name)
 
     @property
     def cors_origins(self) -> list[str]:

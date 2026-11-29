@@ -10,6 +10,7 @@ from collections import defaultdict
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse
+from starlette.types import ASGIApp
 
 from backend.app.logging_config import request_id_ctx
 
@@ -21,7 +22,7 @@ class TokenBucketRateLimiter:
 
     def __init__(self, rate_per_minute: int = 60) -> None:
         self._capacity = float(max(1, rate_per_minute))
-        self._refill_rate = self._capacity / 60.0  # tokens per second
+        self._refill_rate = self._capacity / 60.0
         self._buckets: dict[str, tuple[float, float]] = defaultdict(
             lambda: (self._capacity, time.monotonic())
         )
@@ -39,7 +40,7 @@ class TokenBucketRateLimiter:
         return True
 
     def reset(self) -> None:
-        """Clear all rate limit buckets (used in tests)."""
+        """Clear all rate limit buckets."""
         self._buckets.clear()
 
 
@@ -48,45 +49,44 @@ class SecurityAndObservabilityMiddleware(BaseHTTPMiddleware):
 
     def __init__(
         self,
-        app: object,
+        app: ASGIApp,
         rate_limiter: TokenBucketRateLimiter,
         max_request_bytes: int = 32768,
     ) -> None:
-        super().__init__(app)  # type: ignore[arg-type]
+        super().__init__(app)
         self._rate_limiter = rate_limiter
         self._max_request_bytes = max_request_bytes
+
+    def _is_payload_too_large(self, request: Request) -> bool:
+        content_length = request.headers.get("content-length")
+        return bool(content_length and int(content_length) > self._max_request_bytes)
+
+    def _is_rate_limited(self, request: Request) -> bool:
+        if not request.url.path.startswith("/api/"):
+            return False
+        client_ip = request.client.host if request.client else "unknown"
+        uid = request.headers.get("X-Anonymous-UID", "anon")[:64]
+        return not self._rate_limiter.allow(f"{client_ip}:{uid}")
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         token_ctx = request_id_ctx.set(req_id)
-
         try:
-            # 1. Enforce request body size limit via Content-Length header or stream check
-            content_length = request.headers.get("content-length")
-            if content_length and int(content_length) > self._max_request_bytes:
-                return self._attach_headers(
-                    JSONResponse(
-                        status_code=413,
-                        content={"detail": "Request payload exceeds maximum allowed size (32 KB)."},
-                    ),
-                    req_id,
+            if self._is_payload_too_large(request):
+                err = JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request payload exceeds maximum allowed size (32 KB)."},
                 )
+                return self._attach_headers(err, req_id)
 
-            # 2. Enforce per-IP and per-UID rate limiting on API routes
-            if request.url.path.startswith("/api/"):
-                client_ip = request.client.host if request.client else "unknown"
-                uid = request.headers.get("X-Anonymous-UID", "anon")[:64]
-                bucket_key = f"{client_ip}:{uid}"
-                if not self._rate_limiter.allow(bucket_key):
-                    return self._attach_headers(
-                        JSONResponse(
-                            status_code=429,
-                            content={
-                                "detail": "Rate limit exceeded. Please slow down and try again shortly."
-                            },
-                        ),
-                        req_id,
-                    )
+            if self._is_rate_limited(request):
+                err = JSONResponse(
+                    status_code=429,
+                    content={
+                        "detail": "Rate limit exceeded. Please slow down and try again shortly."
+                    },
+                )
+                return self._attach_headers(err, req_id)
 
             response = await call_next(request)
             return self._attach_headers(response, req_id)

@@ -6,7 +6,6 @@ import asyncio
 import hashlib
 import time
 from collections.abc import Callable, Coroutine
-from typing import Any
 
 
 class AsyncTTLCache[T]:
@@ -40,7 +39,6 @@ class AsyncTTLCache[T]:
         """Insert a value into the cache and return its ETag."""
         now = time.monotonic()
         if len(self._store) >= self._max_entries:
-            # Evict earliest expiring entry
             oldest_key = min(self._store, key=lambda k: self._store[k][0])
             self._store.pop(oldest_key, None)
         etag = self.compute_etag(key, now)
@@ -50,7 +48,7 @@ class AsyncTTLCache[T]:
     async def get_or_compute(
         self,
         key: str,
-        factory: Callable[[], Coroutine[Any, Any, T]],
+        factory: Callable[[], Coroutine[object, object, T]],
     ) -> tuple[T, str]:
         """Return cached value or coalesce concurrent identical calls into one factory invocation."""
         cached = await self.get(key)
@@ -80,6 +78,6 @@ class AsyncTTLCache[T]:
             return result, etag
 
     def clear(self) -> None:
-        """Clear all entries (used in tests)."""
+        """Clear all entries."""
         self._store.clear()
         self._inflight.clear()

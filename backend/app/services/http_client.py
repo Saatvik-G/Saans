@@ -6,14 +6,15 @@ import asyncio
 import logging
 import random
 import time
-from typing import Any
 
 import httpx
+
+from backend.app.errors import UpstreamServiceError
 
 logger = logging.getLogger(__name__)
 
 
-class CircuitBreakerOpenError(RuntimeError):
+class CircuitBreakerOpenError(UpstreamServiceError):
     """Raised when the circuit breaker is open due to consecutive upstream failures."""
 
 
@@ -49,7 +50,6 @@ class ResilientHttpClient:
             elapsed = time.monotonic() - self._opened_at
             if elapsed < self._recovery_timeout:
                 raise CircuitBreakerOpenError("Circuit breaker is open for upstream service")
-            # Half-open probe
             self._opened_at = None
             self._consecutive_failures = 0
 
@@ -63,15 +63,20 @@ class ResilientHttpClient:
             self._opened_at = time.monotonic()
             logger.warning("Circuit breaker tripped after %d failures", self._consecutive_failures)
 
+    @staticmethod
+    async def _sleep_with_jitter(attempt: int) -> None:
+        jitter = (attempt + 1) * 0.05 + (random.randint(10, 80) / 1000.0)  # noqa: S311
+        await asyncio.sleep((0.2 * (2**attempt)) + jitter)
+
     async def request_json(
         self,
         method: str,
         url: str,
         *,
-        params: dict[str, Any] | None = None,
-        json_body: dict[str, Any] | None = None,
+        params: dict[str, str] | None = None,
+        json_body: dict[str, object] | None = None,
         headers: dict[str, str] | None = None,
-    ) -> dict[str, Any]:
+    ) -> dict[str, object]:
         """Perform an HTTP request with retry + exponential backoff + jitter."""
         self._check_circuit()
         client = await self._get_client()
@@ -86,22 +91,17 @@ class ResilientHttpClient:
                     json=json_body,
                     headers=headers,
                 )
-                if response.status_code >= 500 or response.status_code == 429:
-                    response.raise_for_status()
                 response.raise_for_status()
                 self._record_success()
-                data: dict[str, Any] = response.json()
-                return data
+                payload: dict[str, object] = response.json()
+                return payload
             except Exception as exc:
                 last_exc = exc
                 if attempt < self._max_retries:
-                    # Deterministic-bounded jitter for security compliance (non-cryptographic backoff)
-                    jitter = (attempt + 1) * 0.05 + (random.randint(10, 80) / 1000.0)  # noqa: S311
-                    backoff = (0.2 * (2**attempt)) + jitter
-                    await asyncio.sleep(backoff)
+                    await self._sleep_with_jitter(attempt)
 
         self._record_failure()
-        raise RuntimeError(
+        raise UpstreamServiceError(
             f"HTTP request failed after retries: {type(last_exc).__name__}"
         ) from last_exc
 
